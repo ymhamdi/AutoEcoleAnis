@@ -26,14 +26,14 @@ export function CodeTrainingCard({
 
   return (
     <Card title="Entraînement Code" index={index} watermark={<TriangleAlert strokeWidth={1.5} />}>
-      <div className="mb-5 flex items-center gap-5 sm:gap-6">
+      <div className="mb-5 flex flex-1 items-center gap-5 sm:gap-6">
         <ProgressRing
           value={percent}
           label={`Progression de l'entraînement au code : ${percent} %`}
           strokeWidth={10}
-          className="size-24 sm:size-28"
+          className="size-24 sm:size-28 xl:size-32"
         >
-          <span className="text-2xl font-extrabold text-white tabular-nums sm:text-[1.75rem]">{percent}%</span>
+          <span className="text-2xl font-extrabold text-white tabular-nums sm:text-[1.75rem] xl:text-[2rem]">{percent}%</span>
         </ProgressRing>
 
         <ScoreHistory scores={scoreHistory} />

@@ -54,7 +54,7 @@ function TransactionRow({ tx, currency }: { tx: Transaction; currency: string })
         <Icon aria-hidden="true" className="size-4" strokeWidth={2} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-white">{tx.label}</p>
+        <p className="text-sm font-semibold leading-snug text-white">{tx.label}</p>
         <p className="text-xs text-zinc-400 tabular-nums">
           <time dateTime={tx.date}>{formatShortDate(tx.date)}</time>
         </p>

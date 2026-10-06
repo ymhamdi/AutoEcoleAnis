@@ -1,0 +1,66 @@
+// Plain data shapes passed from the server layer to components (DTOs).
+import type { AppointmentKind, AppointmentStatus } from "./appointments";
+import type { Role } from "./roles";
+
+export type SessionUser = {
+  id: number;
+  email: string;
+  role: Role;
+  firstName: string;
+  lastName: string;
+  name: string;
+};
+
+export type Person = {
+  id?: number;
+  name: string;
+  avatarUrl?: string;
+};
+
+export type Ref = { id: number; name: string };
+
+export type AppointmentDTO = {
+  id: number;
+  kind: AppointmentKind;
+  status: AppointmentStatus;
+  startsAt: string; // UTC ISO
+  endsAt: string; // UTC ISO
+  student: Ref;
+  instructor: Ref | null;
+  vehicle: Ref | null;
+  location: string | null;
+  notes: string | null;
+  feedback: string | null;
+};
+
+// --- Student dashboard ------------------------------------------------------
+
+export type Lesson = {
+  start: string;
+  end: string;
+  instructor: Person | null;
+  vehicle: string | null;
+  location: string | null;
+};
+
+export type FormationBreakdownItem = {
+  label: string;
+  value: number; // 0–100
+  tone: "brand" | "muted";
+};
+
+export type DossierTileId = "documents" | "heures" | "evaluations";
+
+export type DossierTile = {
+  id: DossierTileId;
+  label: string;
+  detail?: string;
+  href?: string;
+};
+
+export type Transaction = {
+  id: string;
+  label: string;
+  date: string; // ISO
+  amount: number; // DT; negative = charge, positive = payment
+};

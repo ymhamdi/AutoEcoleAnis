@@ -17,7 +17,8 @@ function Divider({ className = "" }: { className?: string }) {
 }
 
 export function Header({ schoolName, phone, phoneHref, student, unreadNotifications }: HeaderProps) {
-  const [brandFirst, ...brandRest] = schoolName.split(" ");
+  const brandWords = schoolName.split(" ");
+  const brandLast = brandWords.pop();
   const hasUnread = unreadNotifications > 0;
 
   return (
@@ -31,9 +32,9 @@ export function Header({ schoolName, phone, phoneHref, student, unreadNotificati
         >
           <BrandMark className="size-9 text-brand transition-transform duration-500 group-hover:rotate-[360deg] motion-reduce:transition-none md:size-11" />
           <span className="text-[15px] font-extrabold leading-[1.1] text-brand md:text-[17px]">
-            {brandFirst}
+            {brandWords.join(" ")}
             <br />
-            {brandRest.join(" ")}
+            {brandLast}
           </span>
         </Link>
 

@@ -3,64 +3,30 @@ export function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 export function clampPercent(value: number) {
-  return Math.min(100, Math.max(0, value));
-}
-
-const TIME_ZONE = "Africa/Tunis";
-
-const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: TIME_ZONE,
-});
-
-const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone: TIME_ZONE,
-});
-
-const timeFormatter = new Intl.DateTimeFormat("fr-FR", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: TIME_ZONE,
-});
-
-/** "16 mars 2024" */
-export function formatLongDate(iso: string) {
-  return dateFormatter.format(new Date(iso));
-}
-
-/** "08/07/2023" */
-export function formatShortDate(iso: string) {
-  return shortDateFormatter.format(new Date(iso));
-}
-
-/** "18:00" */
-export function formatTime(iso: string) {
-  return timeFormatter.format(new Date(iso));
+  return Math.min(100, Math.max(0, Math.round(value)));
 }
 
 /** "-1 500,00 DT" / "+1 470,00 DT" */
 export function formatMoney(
   amount: number,
-  currency: string,
+  currency = "DT",
   { signed = false }: { signed?: boolean } = {},
 ) {
   const formatted = new Intl.NumberFormat("fr-FR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
     signDisplay: signed ? "exceptZero" : "auto",
-  }).format(amount);
-  return `${formatted} ${currency}`;
+  })
+    .format(amount)
+    // The webfont subset has no U+202F glyph; a regular no-break space renders consistently.
+    .replace(/\u202f/g, "\u00a0");
+  return `${formatted}\u00a0${currency}`;
 }
 
 export function slugify(text: string) {
   return text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
@@ -74,4 +40,13 @@ export function initials(name: string) {
     .slice(0, 2)
     .map((part) => part[0]!.toUpperCase())
     .join("");
+}
+
+export function fullName(firstName: string, lastName: string) {
+  return `${firstName} ${lastName}`.trim();
+}
+
+/** "Jean Perrin" → "Jean P." */
+export function shortName(firstName: string, lastName: string) {
+  return lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName;
 }
