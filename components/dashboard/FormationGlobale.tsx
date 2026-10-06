@@ -1,5 +1,5 @@
 import { ProgressRing } from "@/components/ui/ProgressRing";
-import type { FormationBreakdownItem } from "@/lib/dashboard-data";
+import type { FormationBreakdownItem } from "@/lib/types";
 import { clampPercent, cn } from "@/lib/utils";
 
 type FormationGlobaleProps = {

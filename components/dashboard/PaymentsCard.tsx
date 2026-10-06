@@ -1,8 +1,9 @@
 import { ArrowLeftRight, CircleDollarSign, CreditCard } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { CardLink } from "@/components/ui/CardLink";
-import type { Transaction } from "@/lib/dashboard-data";
-import { cn, formatMoney, formatShortDate } from "@/lib/utils";
+import { formatShortDate } from "@/lib/dates";
+import type { Transaction } from "@/lib/types";
+import { cn, formatMoney } from "@/lib/utils";
 
 type PaymentsCardProps = {
   transactions: Transaction[];

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,11 @@ export function Button({
   );
 
   if (href) {
-    return (
+    return href.startsWith("/") ? (
+      <Link href={href} className={classes}>
+        {content}
+      </Link>
+    ) : (
       <a href={href} className={classes}>
         {content}
       </a>

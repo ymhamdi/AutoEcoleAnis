@@ -3,24 +3,26 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CardLink } from "@/components/ui/CardLink";
-import type { Lesson } from "@/lib/dashboard-data";
-import { formatLongDate, formatTime } from "@/lib/utils";
+import { formatLongDate, formatTime } from "@/lib/dates";
+import type { Lesson } from "@/lib/types";
 import { SteeringWheelIcon } from "./icons";
 
 type PlanningCardProps = {
   lesson: Lesson | null;
   ctaLabel?: string;
   ctaHref?: string;
+  /** Target of the header chevron. */
+  allHref?: string;
   index?: number;
 };
 
-export function PlanningCard({ lesson, ctaLabel = "Réserver", ctaHref, index }: PlanningCardProps) {
+export function PlanningCard({ lesson, ctaLabel = "Réserver", ctaHref, allHref = "#planning", index }: PlanningCardProps) {
   return (
     <Card
       title="Planning des cours"
       index={index}
       watermark={<SteeringWheelIcon />}
-      action={<CardLink href="#planning" label="Voir tout le planning" />}
+      action={<CardLink href={allHref} label="Voir tout le planning" />}
     >
       {lesson ? <LessonSummary lesson={lesson} /> : <EmptyLesson />}
 
@@ -51,23 +53,35 @@ function LessonSummary({ lesson }: { lesson: Lesson }) {
             <time dateTime={lesson.end}>{formatTime(lesson.end)}</time>
           </p>
         </div>
-        <span
-          title={lesson.location}
-          className="grid size-9 shrink-0 place-items-center rounded-full text-brand transition-colors hover:bg-brand/10"
-        >
-          <MapPin aria-hidden="true" className="size-5" strokeWidth={2} />
-          <span className="sr-only">Lieu : {lesson.location}</span>
-        </span>
+        {lesson.location && (
+          <span
+            title={lesson.location}
+            className="grid size-9 shrink-0 place-items-center rounded-full text-brand transition-colors hover:bg-brand/10"
+          >
+            <MapPin aria-hidden="true" className="size-5" strokeWidth={2} />
+            <span className="sr-only">Lieu : {lesson.location}</span>
+          </span>
+        )}
       </div>
 
       <div className="mt-4 flex items-center gap-3 border-t border-white/[0.06] pt-4">
-        <Avatar name={lesson.instructor.name} src={lesson.instructor.avatarUrl} size="sm" />
-        <span className="truncate text-sm font-semibold text-white">{lesson.instructor.name}</span>
-        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-white/10" />
-        <span className="flex min-w-0 items-center gap-2 text-zinc-400">
-          <Car aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-          <span className="truncate text-sm">{lesson.vehicle}</span>
-        </span>
+        {lesson.instructor ? (
+          <>
+            <Avatar name={lesson.instructor.name} src={lesson.instructor.avatarUrl} size="sm" />
+            <span className="truncate text-sm font-semibold text-white">{lesson.instructor.name}</span>
+          </>
+        ) : (
+          <span className="text-sm text-zinc-400">Instructeur à confirmer</span>
+        )}
+        {lesson.vehicle && (
+          <>
+            <span aria-hidden="true" className="h-5 w-px shrink-0 bg-white/10" />
+            <span className="flex min-w-0 items-center gap-2 text-zinc-400">
+              <Car aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate text-sm">{lesson.vehicle}</span>
+            </span>
+          </>
+        )}
       </div>
     </article>
   );

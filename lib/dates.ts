@@ -142,3 +142,7 @@ export function formatHours(minutes: number) {
   const hours = Math.round((minutes / 60) * 10) / 10;
   return hours.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 }
+
+const monthShort = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" });
+/** "oct." */
+export const formatMonthShort = (dateKey: string) => monthShort.format(keyToNoonUtc(dateKey));

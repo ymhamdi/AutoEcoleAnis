@@ -6,8 +6,9 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { clampPercent, cn } from "@/lib/utils";
 
 type CodeTrainingCardProps = {
-  /** Share of the code question bank completed, 0–100. */
+  /** Ring value, 0–100 (e.g. average of the latest test scores). */
   progress: number;
+  progressLabel?: string;
   /** Most recent test scores (in %), oldest first. */
   scoreHistory: number[];
   ctaLabel?: string;
@@ -18,6 +19,7 @@ type CodeTrainingCardProps = {
 export function CodeTrainingCard({
   progress,
   scoreHistory,
+  progressLabel = "Moyenne des derniers tests",
   ctaLabel = "Pratiquer",
   ctaHref,
   index,
@@ -29,7 +31,7 @@ export function CodeTrainingCard({
       <div className="mb-5 flex flex-1 items-center gap-5 sm:gap-6">
         <ProgressRing
           value={percent}
-          label={`Progression de l'entraînement au code : ${percent} %`}
+          label={`${progressLabel} : ${percent} %`}
           strokeWidth={10}
           className="size-24 sm:size-28 xl:size-32"
         >
