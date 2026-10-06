@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  /* Surfaces */
+  --color-canvas: #121214;
+  --color-panel: #18181b;
+  --color-surface: #1e1e22;
+  --color-surface-raised: #26262b;
+
+  /* Brand */
+  --color-brand: #ff5b00;
+  --color-brand-hover: #ff7424;
+  --color-brand-press: #e65200;
+
+  /* Motion */
+  --animate-ring-fill: ring-fill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-bar-fill: bar-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-wiggle: wiggle 0.5s ease-in-out;
+
+  @keyframes ring-fill {
+    from {
+      stroke-dashoffset: var(--ring-circumference);
+    }
+  }
+
+  @keyframes bar-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-14deg);
+    }
+    50% {
+      transform: rotate(10deg);
+    }
+    75% {
+      transform: rotate(-6deg);
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas text-zinc-100 antialiased;
+    background-image:
+      radial-gradient(60rem 28rem at 0% -10%, rgb(255 91 0 / 0.07), transparent 60%),
+      radial-gradient(40rem 24rem at 100% 110%, rgb(255 91 0 / 0.04), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    @apply bg-brand/40 text-white;
+  }
+}
