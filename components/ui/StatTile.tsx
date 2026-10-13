@@ -27,7 +27,7 @@ export function StatTile({ label, value, hint, icon: Icon, highlight, index = 0 
           <Icon aria-hidden="true" className="size-[18px]" strokeWidth={2} />
         </span>
       </div>
-      <p className="text-3xl font-extrabold tracking-tight text-white tabular-nums">{value}</p>
+      <p className="text-3xl font-extrabold tracking-tight text-white">{value}</p>
       {hint && <p className="text-xs text-zinc-400">{hint}</p>}
     </div>
   );

@@ -23,9 +23,11 @@ type AppointmentItemProps = {
 export function AppointmentItem({ appointment: a, perspective, showDate, actions, children, highlight }: AppointmentItemProps) {
   const cancelled = a.status === "annule";
   const headline = perspective === "student" ? KIND_LABELS[a.kind] : a.student.name;
-  // A past lesson nobody has validated yet.
-  const awaiting = a.status === "planifie" && a.endsAt <= new Date().toISOString();
-  const showStatus = a.status !== "planifie" || awaiting;
+  const nowIso = new Date().toISOString();
+  // A past lesson nobody has validated yet, or one happening right now.
+  const awaiting = a.status === "planifie" && a.endsAt <= nowIso;
+  const ongoing = a.status === "planifie" && a.startsAt <= nowIso && nowIso < a.endsAt;
+  const showStatus = a.status !== "planifie" || awaiting || ongoing;
   const showKind = perspective !== "student";
 
   return (
@@ -42,7 +44,7 @@ export function AppointmentItem({ appointment: a, perspective, showDate, actions
         {(showKind || showStatus) && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {showKind && <KindBadge kind={a.kind} short />}
-            {showStatus && <StatusBadge status={a.status} label={awaiting ? "À valider" : undefined} />}
+            {showStatus && <StatusBadge status={a.status} label={awaiting ? "À valider" : ongoing ? "En cours" : undefined} />}
           </div>
         )}
 

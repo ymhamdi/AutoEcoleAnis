@@ -37,7 +37,7 @@ const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 function describeConflict(c: AppointmentDTO, input: { studentId: number; instructorId: number | null; vehicleId: number | null }) {
   const when = formatTimeRange(c.startsAt, c.endsAt);
   if (input.instructorId && c.instructor?.id === input.instructorId)
-    return `${c.instructor.name} a déjà un rendez-vous de ${when} (élève : ${c.student.name}).`;
+    return `${c.instructor.name} a déjà un rendez-vous de ${when} (étudiant : ${c.student.name}).`;
   if (c.student.id === input.studentId) return `${c.student.name} a déjà un rendez-vous de ${when}.`;
   if (input.vehicleId && c.vehicle?.id === input.vehicleId) return `Le véhicule ${c.vehicle.name} est déjà réservé de ${when}.`;
   return `Conflit avec un rendez-vous de ${when}.`;

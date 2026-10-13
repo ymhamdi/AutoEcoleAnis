@@ -4,3 +4,6 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+
+# Local SQLite database (recreated with demo data on first start)
+data/
