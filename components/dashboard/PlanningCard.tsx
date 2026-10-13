@@ -71,7 +71,7 @@ function LessonSummary({ lesson }: { lesson: Lesson }) {
             <span className="truncate text-sm font-semibold text-white">{lesson.instructor.name}</span>
           </>
         ) : (
-          <span className="text-sm text-zinc-400">Instructeur à confirmer</span>
+          <span className="text-sm text-zinc-400">Moniteur à confirmer</span>
         )}
         {lesson.vehicle && (
           <>

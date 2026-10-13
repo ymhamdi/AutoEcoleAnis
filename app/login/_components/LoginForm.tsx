@@ -1,52 +1,65 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, Lock, Mail } from "lucide-react";
-import { ROLE_ICONS } from "@/components/shell/role-icons";
-import type { Role } from "@/lib/roles";
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, Lock, Mail, Sparkles } from "lucide-react";
+import type { EspaceSlug } from "@/lib/espaces";
 import { login, type LoginState } from "@/lib/server/actions/auth";
+import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
 
-type DemoAccount = { role: Role; label: string; name: string; email: string };
-
 type LoginFormProps = {
+  espace: { slug: EspaceSlug; title: string; emailPlaceholder: string };
   next?: string;
-  demoAccounts: DemoAccount[];
-  demoPassword: string;
+  /** Development only: one-click sign-in with the seeded account of this espace. */
+  demo?: { name: string; email: string; password: string };
 };
 
 const inputClasses =
   "h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] pl-11 text-[15px] text-white placeholder:text-zinc-500 transition-[border-color,background-color,box-shadow] duration-200 hover:border-white/20 focus:border-brand/70 focus:bg-white/[0.06] focus:outline-none focus:ring-4 focus:ring-brand/15 aria-[invalid=true]:border-red-400/60";
 
-export function LoginForm({ next, demoAccounts, demoPassword }: LoginFormProps) {
-  const [state, formAction, pending] = useActionState<LoginState, FormData>(login, undefined);
+export function LoginForm({ espace, next, demo }: LoginFormProps) {
+  const [state, onSubmit, pending] = useFormAction<LoginState>(login, undefined);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const hasError = Boolean(state?.error);
 
-  const signInAs = (account: DemoAccount) => {
+  const signInWithDemo = () => {
+    if (!demo) return;
     flushSync(() => {
-      setEmail(account.email);
-      setPassword(demoPassword);
+      setEmail(demo.email);
+      setPassword(demo.password);
     });
     formRef.current?.requestSubmit();
   };
 
   return (
     <>
-      <form ref={formRef} action={formAction} className="mt-8 space-y-5" noValidate>
+      <form ref={formRef} method="post" onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+        <input type="hidden" name="espace" value={espace.slug} />
         {next && <input type="hidden" name="next" value={next} />}
 
-        {hasError && (
+        {state?.error && (
           <div
             role="alert"
             className="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
           >
             <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-300" />
-            {state?.error}
+            <div>
+              <p>{state.error}</p>
+              {state.otherEspace && (
+                <Link
+                  href={`/login/${state.otherEspace.slug}${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+                  className="mt-1.5 inline-flex items-center gap-1 font-semibold text-white underline decoration-brand underline-offset-4 hover:text-brand"
+                >
+                  Aller à l&apos;{state.otherEspace.label.toLowerCase()}
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              )}
+            </div>
           </div>
         )}
 
@@ -63,7 +76,7 @@ export function LoginForm({ next, demoAccounts, demoPassword }: LoginFormProps) 
               autoComplete="username"
               inputMode="email"
               required
-              placeholder="vous@exemple.tn"
+              placeholder={espace.emailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={hasError || undefined}
@@ -118,42 +131,35 @@ export function LoginForm({ next, demoAccounts, demoPassword }: LoginFormProps) 
             </>
           )}
         </button>
+
+        <p className="text-center text-sm text-zinc-400">
+          Mot de passe oublié ? Contactez le secrétariat de l&apos;auto-école.
+        </p>
       </form>
 
-      {demoAccounts.length > 0 && (
-        <section aria-labelledby="demo-accounts" className="mt-10 border-t border-white/[0.06] pt-8">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="demo-accounts" className="text-sm font-bold text-white">
-              Comptes de démonstration
+      {demo && (
+        <section aria-labelledby="demo-account" className="mt-9 rounded-2xl border border-dashed border-white/10 p-4">
+          <div className="flex items-center gap-2">
+            <Sparkles aria-hidden="true" className="size-4 text-brand" />
+            <h2 id="demo-account" className="text-sm font-bold text-white">
+              Compte de démonstration
             </h2>
-            <p className="text-xs text-zinc-400">
-              Mot de passe : <code className="font-semibold text-zinc-200">{demoPassword}</code>
-            </p>
+            <span className="ml-auto rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+              Dév.
+            </span>
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-2.5">
-            {demoAccounts.map((account) => {
-              const Icon = ROLE_ICONS[account.role];
-              return (
-                <li key={account.email}>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => signInAs(account)}
-                    className="group flex w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-surface/80 p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:bg-brand/[0.06] active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/12 text-brand transition-colors group-hover:bg-brand group-hover:text-white">
-                      <Icon aria-hidden="true" className="size-[18px]" strokeWidth={2} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-white">{account.label}</span>
-                      <span className="block truncate text-xs text-zinc-400">{account.name}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="mt-3 text-xs text-zinc-500">Affiché uniquement en développement.</p>
+          <p className="mt-2 text-sm text-zinc-400">
+            {demo.name} · <span className="text-zinc-200">{demo.email}</span> · mot de passe{" "}
+            <code className="font-semibold text-zinc-200">{demo.password}</code>
+          </p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={signInWithDemo}
+            className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-zinc-100 transition-all hover:border-brand/40 hover:bg-brand/[0.08] hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+          >
+            Se connecter en tant que {demo.name}
+          </button>
         </section>
       )}
     </>

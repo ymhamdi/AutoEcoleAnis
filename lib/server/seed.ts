@@ -10,16 +10,16 @@ import { hashPasswordSync } from "./password";
 export const DEMO_PASSWORD = "demo1234";
 
 export const DEMO_ACCOUNTS: { role: Role; label: string; name: string; email: string }[] = [
-  { role: "direction", label: "Direction", name: "Anis", email: "direction@anis.local" },
+  { role: "direction", label: "Gérant", name: "Anis", email: "gerant@anis.local" },
   { role: "secretariat", label: "Secrétariat", name: "Sarra Mansouri", email: "secretariat@anis.local" },
-  { role: "instructeur", label: "Instructeur", name: "Jean Perrin", email: "jean.perrin@anis.local" },
-  { role: "eleve", label: "Élève", name: "Thomas Martin", email: "thomas.martin@anis.local" },
+  { role: "instructeur", label: "Moniteur", name: "Jean Perrin", email: "jean.perrin@anis.local" },
+  { role: "eleve", label: "Étudiant", name: "Thomas Martin", email: "thomas.martin@anis.local" },
 ];
 
 type UserSeed = { key: string; role: Role; first: string; last: string; email: string; phone: string };
 
 const USERS: UserSeed[] = [
-  { key: "anis", role: "direction", first: "Anis", last: "", email: "direction@anis.local", phone: "24 27 56 54" },
+  { key: "anis", role: "direction", first: "Anis", last: "", email: "gerant@anis.local", phone: "24 27 56 54" },
   { key: "sarra", role: "secretariat", first: "Sarra", last: "Mansouri", email: "secretariat@anis.local", phone: "22 410 873" },
   { key: "jean", role: "instructeur", first: "Jean", last: "Perrin", email: "jean.perrin@anis.local", phone: "98 102 554" },
   { key: "karim", role: "instructeur", first: "Karim", last: "Belhadj", email: "karim.belhadj@anis.local", phone: "55 318 920" },

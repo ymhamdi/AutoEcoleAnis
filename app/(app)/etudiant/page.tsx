@@ -27,8 +27,8 @@ export default async function StudentDashboardPage() {
         <PlanningCard
           lesson={data.nextLesson}
           ctaLabel="Mes rendez-vous"
-          ctaHref="/eleve/rendez-vous"
-          allHref="/eleve/rendez-vous"
+          ctaHref="/etudiant/rendez-vous"
+          allHref="/etudiant/rendez-vous"
           index={0}
         />
         <CodeTrainingCard progress={data.codeTraining.average} scoreHistory={data.codeTraining.scoreHistory} index={1} />

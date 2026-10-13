@@ -1,20 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth-constants";
+import { espaceForPath, loginHref } from "@/lib/espaces";
+import { pathInArea } from "@/lib/roles";
 
-// Optimistic check only: no session cookie → send to /login.
+// Optimistic check only: no session cookie → send to the matching login page.
 // The real verification (DB lookup + role) happens in lib/server/session.ts,
 // called by every page and server action.
-const PUBLIC_PATHS = new Set(["/login"]);
-
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (PUBLIC_PATHS.has(pathname) || request.cookies.has(SESSION_COOKIE)) {
+  if (pathInArea(pathname, "/login") || request.cookies.has(SESSION_COOKIE)) {
     return NextResponse.next();
   }
 
-  const loginUrl = new URL("/login", request.url);
-  if (pathname !== "/") loginUrl.searchParams.set("next", pathname + search);
-  return NextResponse.redirect(loginUrl);
+  const next = pathname === "/" ? undefined : pathname + search;
+  return NextResponse.redirect(new URL(loginHref(espaceForPath(pathname), next), request.url));
 }
 
 export const config = {

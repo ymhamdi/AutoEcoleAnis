@@ -63,8 +63,8 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
 
   const needsInstructor = isKind(kind) && KINDS_WITH_INSTRUCTOR.includes(kind);
   if (!needsInstructor) vehicleId = null;
-  if (needsInstructor && !instructorId) fieldErrors.instructorId = "Un instructeur est requis pour ce type.";
-  else if (instructorId && !userHasRole(instructorId, "instructeur")) fieldErrors.instructorId = "Instructeur introuvable.";
+  if (needsInstructor && !instructorId) fieldErrors.instructorId = "Un moniteur est requis pour ce type.";
+  else if (instructorId && !userHasRole(instructorId, "instructeur")) fieldErrors.instructorId = "Moniteur introuvable.";
   if (needsInstructor && !vehicleId) fieldErrors.vehicleId = "Choisissez un véhicule.";
   else if (vehicleId && !vehicleExists(vehicleId)) fieldErrors.vehicleId = "Véhicule introuvable.";
 

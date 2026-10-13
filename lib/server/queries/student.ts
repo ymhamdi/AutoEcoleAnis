@@ -110,13 +110,13 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
       id: "heures",
       label: "Heures complétées",
       detail: `${hoursDone.toLocaleString("fr-FR")} h / ${profile.hours_required} h`,
-      href: "/eleve/rendez-vous",
+      href: "/etudiant/rendez-vous",
     },
     {
       id: "evaluations",
       label: "Évaluations",
       detail: `${evaluations} bilan${evaluations > 1 ? "s" : ""}`,
-      href: "/eleve/rendez-vous#historique",
+      href: "/etudiant/rendez-vous#historique",
     },
   ];
 

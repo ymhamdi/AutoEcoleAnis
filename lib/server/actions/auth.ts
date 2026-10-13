@@ -2,13 +2,20 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { espaceForRole, getEspace, loginHref, type EspaceSlug } from "@/lib/espaces";
 import { canAccessPath, isRole, ROLE_HOME } from "@/lib/roles";
 import { db } from "../db";
 import { getDummyHash, verifyPassword } from "../password";
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../rate-limit";
-import { createSession, destroySession } from "../session";
+import { createSession, destroySession, getCurrentUser } from "../session";
 
-export type LoginState = { error?: string; email?: string } | undefined;
+export type LoginState =
+  | {
+      error?: string;
+      /** Set when the credentials are valid but belong to another espace. */
+      otherEspace?: { slug: EspaceSlug; label: string };
+    }
+  | undefined;
 
 type UserRow = { id: number; role: string; password_hash: string; active: number };
 
@@ -16,15 +23,15 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const next = String(formData.get("next") ?? "");
+  const espace = getEspace(String(formData.get("espace") ?? ""));
 
-  if (!email || !password) {
-    return { error: "Saisissez votre adresse e-mail et votre mot de passe.", email };
-  }
+  if (!espace) return { error: "Choisissez votre espace de connexion." };
+  if (!email || !password) return { error: "Saisissez votre adresse e-mail et votre mot de passe." };
 
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const limiterKey = `${ip}|${email}`;
   if (isLoginBlocked(limiterKey)) {
-    return { error: "Trop de tentatives. Réessayez dans 15 minutes.", email };
+    return { error: "Trop de tentatives. Réessayez dans 15 minutes." };
   }
 
   const user = db()
@@ -36,10 +43,19 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
   if (!user || !valid || !user.active || !isRole(user.role)) {
     recordLoginFailure(limiterKey);
-    return { error: "Adresse e-mail ou mot de passe incorrect.", email };
+    return { error: "Adresse e-mail ou mot de passe incorrect." };
+  }
+  clearLoginFailures(limiterKey);
+
+  // Each espace only admits its own role; point the person to the right one.
+  if (user.role !== espace.role) {
+    const own = espaceForRole(user.role);
+    return {
+      error: `Ce compte n'a pas accès à l'${espace.title.toLowerCase()}.`,
+      otherEspace: { slug: own.slug, label: own.title },
+    };
   }
 
-  clearLoginFailures(limiterKey);
   await createSession(user.id);
 
   // Only follow internal paths the role is allowed to open.
@@ -51,6 +67,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 }
 
 export async function logout() {
+  const user = await getCurrentUser();
   await destroySession();
-  redirect("/login");
+  redirect(loginHref(user ? espaceForRole(user.role) : undefined));
 }

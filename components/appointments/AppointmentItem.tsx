@@ -68,7 +68,7 @@ export function AppointmentItem({ appointment: a, perspective, showDate, actions
 
         {a.feedback && (
           <blockquote className="mt-3 border-l-2 border-brand/60 pl-3 text-sm text-zinc-300">
-            <span className="sr-only">Bilan de l&apos;instructeur : </span>« {a.feedback} »
+            <span className="sr-only">Bilan du moniteur : </span>« {a.feedback} »
           </blockquote>
         )}
 
