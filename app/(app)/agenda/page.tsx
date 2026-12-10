@@ -3,10 +3,12 @@ import Link from "next/link";
 import { CalendarPlus, CalendarX2, ChevronLeft, ChevronRight, CircleCheck, X } from "lucide-react";
 import { AppointmentActions } from "@/components/appointments/AppointmentActions";
 import { AppointmentItem } from "@/components/appointments/AppointmentItem";
+import { CompleteLessonForm } from "@/components/appointments/CompleteLessonForm";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { isExamKind } from "@/lib/appointments";
 import {
   addDays,
   formatDayHeading,
@@ -62,6 +64,10 @@ export default async function AgendaPage({ searchParams }: AgendaPageProps) {
   const appointments = listAppointments({ from: dayRange.start, to: dayRange.end, instructorId: moniteur?.id });
   const active = appointments.filter((a) => a.status !== "annule");
   const nowIso = new Date().toISOString();
+  // Finished but never closed: code sessions and code exams have no instructor to do it.
+  const toValidate = listAppointments({ to: nowIso, statuses: ["planifie"], instructorId: moniteur?.id }).filter(
+    (a) => a.endsAt <= nowIso,
+  );
 
   return (
     <>
@@ -160,7 +166,22 @@ export default async function AgendaPage({ searchParams }: AgendaPageProps) {
         ))}
       </div>
 
-      <Card title="Rendez-vous du jour" index={1}>
+      {toValidate.length > 0 && (
+        <Card title={`À valider (${toValidate.length})`} index={1}>
+          <p className="-mt-2 mb-4 text-sm text-zinc-400">
+            Rendez-vous terminés sans résultat. Pour un examen, saisissez le résultat officiel.
+          </p>
+          <ul className="space-y-3">
+            {toValidate.map((a) => (
+              <AppointmentItem key={a.id} appointment={a} perspective="staff" showDate highlight>
+                <CompleteLessonForm appointmentId={a.id} exam={isExamKind(a.kind)} />
+              </AppointmentItem>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card title="Rendez-vous du jour" index={2}>
         {appointments.length > 0 ? (
           <ul className="space-y-3">
             {appointments.map((a) => (

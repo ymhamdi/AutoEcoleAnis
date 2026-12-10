@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
 import { Car, Clock, MapPin, StickyNote, UserRound } from "lucide-react";
-import { KindBadge, StatusBadge } from "@/components/ui/Badge";
+import { ExamResultBadge, KindBadge, StatusBadge } from "@/components/ui/Badge";
 import { KIND_LABELS } from "@/lib/appointments";
 import { formatMonthShort, formatTime, formatTimeRange, formatWeekdayShort, toDateKey } from "@/lib/dates";
 import type { AppointmentDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Perspective = "student" | "instructor" | "staff";
+/**
+ * Who is looking: the student, the instructor, staff browsing the agenda, or
+ * staff reading one student's dossier (headline = kind, notes visible).
+ */
+type Perspective = "student" | "instructor" | "staff" | "dossier";
 
 type AppointmentItemProps = {
   appointment: AppointmentDTO;
@@ -22,13 +26,14 @@ type AppointmentItemProps = {
 
 export function AppointmentItem({ appointment: a, perspective, showDate, actions, children, highlight }: AppointmentItemProps) {
   const cancelled = a.status === "annule";
-  const headline = perspective === "student" ? KIND_LABELS[a.kind] : a.student.name;
+  const kindHeadline = perspective === "student" || perspective === "dossier";
+  const headline = kindHeadline ? KIND_LABELS[a.kind] : a.student.name;
   const nowIso = new Date().toISOString();
   // A past lesson nobody has validated yet, or one happening right now.
   const awaiting = a.status === "planifie" && a.endsAt <= nowIso;
   const ongoing = a.status === "planifie" && a.startsAt <= nowIso && nowIso < a.endsAt;
   const showStatus = a.status !== "planifie" || awaiting || ongoing;
-  const showKind = perspective !== "student";
+  const showKind = !kindHeadline;
 
   return (
     <li
@@ -41,10 +46,14 @@ export function AppointmentItem({ appointment: a, perspective, showDate, actions
       {showDate ? <DateBlock iso={a.startsAt} /> : <TimeBlock start={a.startsAt} end={a.endsAt} />}
 
       <div className="min-w-0 flex-1">
-        {(showKind || showStatus) && (
+        {(showKind || showStatus || a.examResult) && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {showKind && <KindBadge kind={a.kind} short />}
-            {showStatus && <StatusBadge status={a.status} label={awaiting ? "À valider" : ongoing ? "En cours" : undefined} />}
+            {a.examResult ? (
+              <ExamResultBadge result={a.examResult} />
+            ) : (
+              showStatus && <StatusBadge status={a.status} label={awaiting ? "À valider" : ongoing ? "En cours" : undefined} />
+            )}
           </div>
         )}
 

@@ -1,6 +1,8 @@
 import "server-only";
 import type { DatabaseSync } from "node:sqlite";
-import type { AppointmentKind, AppointmentStatus } from "@/lib/appointments";
+import type { AppointmentKind, AppointmentStatus, ExamResult } from "@/lib/appointments";
+import { defaultLocation } from "@/lib/appointments";
+import type { LicenseCategory } from "@/lib/categories";
 import { addDays, toDateKey, zonedTimeToUtc } from "@/lib/dates";
 import type { Role } from "@/lib/roles";
 import { hashPasswordSync } from "./password";
@@ -29,26 +31,40 @@ const USERS: UserSeed[] = [
   { key: "ines", role: "eleve", first: "Inès", last: "Haddad", email: "ines.haddad@anis.local", phone: "23 561 288" },
   { key: "lea", role: "eleve", first: "Léa", last: "Bernard", email: "lea.bernard@anis.local", phone: "97 340 612" },
   { key: "youssef", role: "eleve", first: "Youssef", last: "Jebali", email: "youssef.jebali@anis.local", phone: "21 655 093" },
+  { key: "sami", role: "eleve", first: "Sami", last: "Ferchichi", email: "sami.ferchichi@anis.local", phone: "26 118 430" },
+  { key: "hatem", role: "eleve", first: "Hatem", last: "Jlassi", email: "hatem.jlassi@anis.local", phone: "58 667 201" },
 ];
 
-// key → [code_progress, hours_required, documents_validated, registered (days ago)]
-const PROFILES: Record<string, [number, number, number, number]> = {
-  thomas: [65, 20, 3, 60],
-  yasmine: [90, 20, 4, 90],
-  mehdi: [40, 20, 2, 20],
-  ines: [100, 20, 4, 120],
-  lea: [60, 25, 4, 45],
-  youssef: [20, 20, 1, 7],
+type ProfileSeed = {
+  category: LicenseCategory;
+  cin: string;
+  codeProgress: number;
+  hoursRequired: number;
+  documents: number;
+  registeredDaysAgo: number;
+};
+
+const PROFILES: Record<string, ProfileSeed> = {
+  thomas: { category: "B", cin: "09845123", codeProgress: 65, hoursRequired: 20, documents: 3, registeredDaysAgo: 60 },
+  yasmine: { category: "B", cin: "11203478", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 90 },
+  mehdi: { category: "B", cin: "07731562", codeProgress: 40, hoursRequired: 20, documents: 2, registeredDaysAgo: 20 },
+  ines: { category: "B", cin: "10458236", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 120 },
+  lea: { category: "B", cin: "12067391", codeProgress: 100, hoursRequired: 25, documents: 4, registeredDaysAgo: 45 },
+  youssef: { category: "B", cin: "13589024", codeProgress: 20, hoursRequired: 20, documents: 1, registeredDaysAgo: 7 },
+  sami: { category: "BH", cin: "08876145", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 40 },
+  hatem: { category: "C", cin: "06612907", codeProgress: 100, hoursRequired: 30, documents: 4, registeredDaysAgo: 45 },
 };
 
 const CODE_TESTS: Record<string, [number, number][]> = {
   // [days ago, score]
   thomas: [[30, 76], [21, 79], [12, 85], [4, 88]],
-  yasmine: [[40, 82], [25, 90], [9, 93]],
+  yasmine: [[75, 82], [68, 90], [62, 93]],
   mehdi: [[12, 55], [3, 61]],
-  ines: [[70, 88], [50, 95], [35, 97]],
-  lea: [[30, 70], [18, 74], [6, 80]],
+  ines: [[95, 88], [85, 95], [78, 97]],
+  lea: [[44, 70], [42, 74], [41, 80]],
   youssef: [[2, 48]],
+  sami: [[32, 84], [27, 91]],
+  hatem: [[26, 78], [22, 86]],
 };
 
 // [student, label, amount DT, days ago]
@@ -66,32 +82,66 @@ const PAYMENTS: [string, string, number, number][] = [
   ["lea", "Versement espèces", 300, 3],
   ["youssef", "Forfait permis B", -1500, 7],
   ["youssef", "Versement espèces", 300, 7],
+  ["sami", "Forfait permis B (véhicule adapté)", -1500, 40],
+  ["sami", "Versement espèces", 800, 40],
+  ["hatem", "Forfait permis C", -2400, 45],
+  ["hatem", "Versement espèces", 1200, 45],
+  ["hatem", "Versement espèces", 600, 10],
 ];
+
+// The fleet: 4 passenger cars (one adapted) + 3 heavy vehicles, by registration series.
+const VEHICLES = {
+  clio: { name: "Renault Clio 5", plate: "261 TU 4821", category: "B", transmission: "manuelle" },
+  "208": { name: "Peugeot 208", plate: "249 TU 1307", category: "B", transmission: "automatique" },
+  adapte: { name: "Dacia Sandero adaptée", plate: "247 TU 6650", category: "BH", transmission: "automatique" },
+  rio: { name: "Kia Rio", plate: "252 TU 3914", category: "B", transmission: "manuelle" },
+  camion: { name: "Isuzu NPR (porteur)", plate: "238 TU 8172", category: "C", transmission: "manuelle" },
+  semi: { name: "Mercedes Actros + semi-remorque", plate: "224 TU 5096", category: "CE", transmission: "manuelle" },
+  bus: { name: "Isuzu Novociti (bus)", plate: "231 TU 7741", category: "D", transmission: "manuelle" },
+} as const satisfies Record<string, { name: string; plate: string; category: LicenseCategory; transmission: string }>;
 
 type ApptSeed = {
   student: string;
   instructor?: string;
-  vehicle?: "clio" | "208";
+  vehicle?: keyof typeof VEHICLES;
   kind?: AppointmentKind;
   day: number; // offset from today
   at: string; // "HH:MM" local
   minutes: number;
   status?: AppointmentStatus;
-  location?: string;
+  result?: ExamResult;
   feedback?: string;
 };
 
-const AGENCY = "Agence centre-ville";
-const EXAM_CENTER = "Centre d'examen";
-const CODE_ROOM = "Salle de code";
-
 const APPOINTMENTS: ApptSeed[] = [
-  // --- Past -----------------------------------------------------------------
+  // --- Exams already taken ------------------------------------------------------
+  { student: "ines", kind: "examen_code", day: -75, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "yasmine", kind: "examen_code", day: -60, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "lea", kind: "examen_code", day: -40, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "sami", kind: "examen_code", day: -25, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "hatem", kind: "examen_code", day: -20, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "mehdi", kind: "examen_code", day: -10, at: "09:00", minutes: 60, status: "effectue", result: "echoue" },
+  { student: "ines", instructor: "jean", vehicle: "clio", kind: "examen_parc", day: -30, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "yasmine", instructor: "jean", vehicle: "rio", kind: "examen_parc", day: -13, at: "09:00", minutes: 60, status: "effectue", result: "reussi" },
+  { student: "lea", instructor: "karim", vehicle: "208", kind: "examen_parc", day: -5, at: "14:00", minutes: 60, status: "effectue", result: "echoue", feedback: "Créneau manqué : deux touches de plot." },
+
+  // --- Past Parc sessions ---------------------------------------------------------
+  { student: "ines", instructor: "jean", vehicle: "clio", kind: "parc", day: -40, at: "10:00", minutes: 90, status: "effectue", feedback: "Marche arrière en L maîtrisée." },
+  { student: "ines", instructor: "jean", vehicle: "clio", kind: "parc", day: -35, at: "10:00", minutes: 90, status: "effectue", feedback: "Prête pour l'examen du parc." },
+  { student: "yasmine", instructor: "jean", vehicle: "rio", kind: "parc", day: -28, at: "09:00", minutes: 90, status: "effectue", feedback: "Créneau à reprendre côté droit." },
+  { student: "yasmine", instructor: "jean", vehicle: "rio", kind: "parc", day: -20, at: "09:00", minutes: 90, status: "effectue", feedback: "Toutes les manœuvres sans faute." },
+  { student: "lea", instructor: "karim", vehicle: "208", kind: "parc", day: -11, at: "10:00", minutes: 90, status: "effectue", feedback: "Créneau et marche arrière à revoir." },
+  { student: "lea", instructor: "karim", vehicle: "208", kind: "parc", day: -9, at: "10:00", minutes: 90, status: "effectue" },
+  { student: "sami", instructor: "karim", vehicle: "adapte", kind: "parc", day: -9, at: "14:00", minutes: 120, status: "effectue", feedback: "Bonne prise en main des commandes au volant." },
+  { student: "hatem", instructor: "karim", vehicle: "camion", kind: "parc", day: -6, at: "13:00", minutes: 120, status: "effectue", feedback: "Gabarit bien évalué, attention aux rétroviseurs." },
+  { student: "sami", instructor: "jean", vehicle: "adapte", kind: "parc", day: -2, at: "10:00", minutes: 120, status: "effectue", feedback: "Rangement en bataille réussi." },
+
+  // --- Past driving lessons and code sessions ---------------------------------------
   { student: "thomas", instructor: "jean", vehicle: "clio", day: -14, at: "09:00", minutes: 120, status: "effectue", feedback: "Bonne prise en main du véhicule. Revoir les démarrages en côte." },
   { student: "lea", instructor: "karim", vehicle: "208", day: -12, at: "10:00", minutes: 120, status: "effectue", feedback: "Bonne maîtrise de la boîte automatique." },
   { student: "thomas", instructor: "jean", vehicle: "clio", day: -10, at: "18:00", minutes: 120, status: "effectue", feedback: "Progrès nets sur les ronds-points. Attention aux angles morts." },
   { student: "lea", instructor: "karim", vehicle: "208", day: -8, at: "15:00", minutes: 120, status: "effectue", feedback: "Travailler l'insertion sur voie rapide." },
-  { student: "thomas", kind: "code", day: -7, at: "17:00", minutes: 60, status: "effectue", location: CODE_ROOM },
+  { student: "thomas", kind: "code", day: -7, at: "17:00", minutes: 60, status: "effectue" },
   { student: "yasmine", instructor: "jean", vehicle: "clio", day: -6, at: "09:00", minutes: 120, status: "effectue", feedback: "Très bonne anticipation. Prête pour un examen blanc." },
   { student: "thomas", instructor: "jean", vehicle: "clio", day: -6, at: "18:00", minutes: 120, status: "effectue", feedback: "Créneau maîtrisé. Prochaine étape : circulation dense en ville." },
   { student: "ines", instructor: "karim", vehicle: "208", day: -5, at: "09:00", minutes: 120, status: "effectue", feedback: "Conduite fluide et sûre." },
@@ -111,17 +161,22 @@ const APPOINTMENTS: ApptSeed[] = [
   // --- Upcoming -------------------------------------------------------------
   { student: "yasmine", instructor: "jean", vehicle: "clio", day: 1, at: "09:00", minutes: 120 },
   { student: "lea", instructor: "karim", vehicle: "208", day: 1, at: "10:00", minutes: 120 },
+  { student: "sami", instructor: "jean", vehicle: "adapte", kind: "parc", day: 1, at: "11:30", minutes: 90 },
   { student: "mehdi", instructor: "jean", vehicle: "clio", day: 1, at: "14:00", minutes: 120 },
-  { student: "mehdi", kind: "code", day: 1, at: "17:00", minutes: 60, location: CODE_ROOM },
-  { student: "youssef", kind: "code", day: 1, at: "17:00", minutes: 60, location: CODE_ROOM },
+  { student: "mehdi", kind: "code", day: 1, at: "17:00", minutes: 60 },
+  { student: "youssef", kind: "code", day: 1, at: "17:00", minutes: 60 },
   { student: "youssef", instructor: "karim", vehicle: "208", day: 2, at: "09:00", minutes: 120 },
+  { student: "hatem", instructor: "karim", vehicle: "camion", kind: "parc", day: 2, at: "14:00", minutes: 120 },
   { student: "thomas", instructor: "jean", vehicle: "clio", day: 2, at: "18:00", minutes: 120 },
-  { student: "ines", instructor: "jean", vehicle: "clio", kind: "examen_conduite", day: 3, at: "09:00", minutes: 120, location: EXAM_CENTER },
+  { student: "ines", instructor: "jean", vehicle: "clio", kind: "examen_conduite", day: 3, at: "09:00", minutes: 120 },
   { student: "mehdi", instructor: "karim", vehicle: "208", day: 3, at: "14:00", minutes: 120 },
+  { student: "lea", instructor: "karim", vehicle: "208", kind: "parc", day: 3, at: "16:30", minutes: 90 },
+  { student: "sami", instructor: "karim", vehicle: "adapte", kind: "parc", day: 4, at: "10:00", minutes: 120 },
   { student: "youssef", instructor: "jean", vehicle: "clio", day: 4, at: "16:00", minutes: 90 },
   { student: "thomas", instructor: "jean", vehicle: "clio", day: 5, at: "18:00", minutes: 120 },
   { student: "lea", instructor: "karim", vehicle: "208", day: 6, at: "10:00", minutes: 120 },
-  { student: "thomas", kind: "examen_code", day: 9, at: "09:00", minutes: 60, location: EXAM_CENTER },
+  { student: "hatem", instructor: "karim", vehicle: "camion", kind: "examen_parc", day: 6, at: "14:00", minutes: 60 },
+  { student: "thomas", kind: "examen_code", day: 9, at: "09:00", minutes: 60 },
 ];
 
 export function seedDatabase(conn: DatabaseSync) {
@@ -140,18 +195,21 @@ export function seedDatabase(conn: DatabaseSync) {
   }
 
   const insertProfile = conn.prepare(
-    `INSERT INTO student_profiles (user_id, code_progress, hours_required, documents_validated, registered_at)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO student_profiles (user_id, license, cin, code_progress, hours_required, documents_validated, registered_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
-  for (const [key, [code, hours, docs, registeredDaysAgo]] of Object.entries(PROFILES)) {
-    insertProfile.run(ids[key]!, code, hours, docs, daysAgoIso(registeredDaysAgo));
+  for (const [key, p] of Object.entries(PROFILES)) {
+    insertProfile.run(ids[key]!, p.category, p.cin, p.codeProgress, p.hoursRequired, p.documents, daysAgoIso(p.registeredDaysAgo));
   }
 
-  const insertVehicle = conn.prepare("INSERT INTO vehicles (name, plate, transmission) VALUES (?, ?, ?)");
-  const vehicles = {
-    clio: Number(insertVehicle.run("Renault Clio", "184 TU 2231", "manuelle").lastInsertRowid),
-    "208": Number(insertVehicle.run("Peugeot 208", "201 TU 5480", "automatique").lastInsertRowid),
-  };
+  const insertVehicle = conn.prepare(
+    "INSERT INTO vehicles (name, plate, serie, category, transmission) VALUES (?, ?, ?, ?, ?)",
+  );
+  const vehicles = {} as Record<keyof typeof VEHICLES, number>;
+  for (const [key, v] of Object.entries(VEHICLES) as [keyof typeof VEHICLES, (typeof VEHICLES)[keyof typeof VEHICLES]][]) {
+    const serie = v.plate.split(" ")[0]!;
+    vehicles[key] = Number(insertVehicle.run(v.name, v.plate, serie, v.category, v.transmission).lastInsertRowid);
+  }
 
   const insertTest = conn.prepare("INSERT INTO code_tests (student_id, score, taken_at) VALUES (?, ?, ?)");
   for (const [key, tests] of Object.entries(CODE_TESTS)) {
@@ -167,21 +225,23 @@ export function seedDatabase(conn: DatabaseSync) {
 
   const insertAppointment = conn.prepare(
     `INSERT INTO appointments
-       (student_id, instructor_id, vehicle_id, kind, starts_at, ends_at, status, location, instructor_feedback, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (student_id, instructor_id, vehicle_id, kind, starts_at, ends_at, status, exam_result, location, instructor_feedback, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const a of APPOINTMENTS) {
+    const kind = a.kind ?? "conduite";
     const start = zonedTimeToUtc(addDays(today, a.day), a.at);
     const end = new Date(start.getTime() + a.minutes * 60_000);
     insertAppointment.run(
       ids[a.student]!,
       a.instructor ? ids[a.instructor]! : null,
       a.vehicle ? vehicles[a.vehicle] : null,
-      a.kind ?? "conduite",
+      kind,
       start.toISOString(),
       end.toISOString(),
       a.status ?? "planifie",
-      a.location ?? AGENCY,
+      a.result ?? null,
+      defaultLocation(kind),
       a.feedback ?? null,
       ids.sarra!,
     );

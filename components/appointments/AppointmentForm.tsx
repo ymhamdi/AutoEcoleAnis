@@ -4,10 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck, CircleAlert, LoaderCircle } from "lucide-react";
 import { controlClasses, Field, fieldAria, Select } from "@/components/ui/form";
-import { APPOINTMENT_KINDS, DURATION_OPTIONS, KIND_LABELS, KINDS_WITH_INSTRUCTOR, type AppointmentKind } from "@/lib/appointments";
+import {
+  APPOINTMENT_KINDS,
+  defaultLocation,
+  DURATION_OPTIONS,
+  KIND_LABELS,
+  KINDS_WITH_INSTRUCTOR,
+  LOCATIONS,
+  type AppointmentKind,
+} from "@/lib/appointments";
+import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from "@/lib/categories";
 import { formatDuration } from "@/lib/dates";
 import { saveAppointment, type AppointmentFormState } from "@/lib/server/actions/appointments";
-import type { Ref } from "@/lib/types";
+import type { CategorizedRef, Ref } from "@/lib/types";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
 
@@ -26,15 +35,15 @@ export type AppointmentFormValues = {
 
 type AppointmentFormProps = {
   initial: AppointmentFormValues;
-  students: Ref[];
+  students: CategorizedRef[];
   instructors: Ref[];
-  vehicles: Ref[];
+  vehicles: CategorizedRef[];
   /** Earliest selectable date (YYYY-MM-DD). */
   minDate: string;
   cancelHref: string;
 };
 
-const LOCATIONS = ["Agence centre-ville", "Salle de code", "Centre d'examen"];
+const SUGGESTED_LOCATIONS: string[] = Object.values(LOCATIONS);
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -50,9 +59,35 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function AppointmentForm({ initial, students, instructors, vehicles, minDate, cancelHref }: AppointmentFormProps) {
   const [state, onSubmit, pending] = useFormAction<AppointmentFormState>(saveAppointment, undefined);
   const [kind, setKind] = useState<AppointmentKind>(initial.kind);
+  const [studentId, setStudentId] = useState(initial.studentId != null ? String(initial.studentId) : "");
+  const [vehicleId, setVehicleId] = useState(initial.vehicleId != null ? String(initial.vehicleId) : "");
+  const [location, setLocation] = useState(initial.location);
   const needsInstructor = KINDS_WITH_INSTRUCTOR.includes(kind);
   const errors = state?.fieldErrors ?? {};
   const editing = initial.id != null;
+
+  // Practical sessions use a vehicle of the student's category.
+  const category = students.find((s) => String(s.id) === studentId)?.category;
+  const fittingVehicles = category ? vehicles.filter((v) => v.category === category) : vehicles;
+  const vehicleHint = !needsInstructor
+    ? "Pas de véhicule pour ce type de rendez-vous."
+    : !category
+      ? "Choisissez d'abord un étudiant."
+      : fittingVehicles.length === 0
+        ? `Aucun véhicule ${CATEGORY_LABELS[category]} dans la flotte.`
+        : `Véhicules ${CATEGORY_LABELS[category]}. « Automatique » réserve le premier libre.`;
+
+  const changeStudent = (id: string) => {
+    setStudentId(id);
+    const next = students.find((s) => String(s.id) === id)?.category;
+    if (vehicles.find((v) => String(v.id) === vehicleId)?.category !== next) setVehicleId("");
+  };
+
+  const changeKind = (next: AppointmentKind) => {
+    setKind(next);
+    // Follow the kind's usual place unless a custom location was typed.
+    if (!location || SUGGESTED_LOCATIONS.includes(location)) setLocation(defaultLocation(next));
+  };
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="space-y-6">
@@ -76,13 +111,19 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
 
       <Section title="Étudiant">
         <Field id="studentId" label="Étudiant" error={errors.studentId}>
-          <Select name="studentId" defaultValue={initial.studentId ?? ""} required {...fieldAria("studentId", errors.studentId)}>
+          <Select
+            name="studentId"
+            value={studentId}
+            onChange={(e) => changeStudent(e.target.value)}
+            required
+            {...fieldAria("studentId", errors.studentId)}
+          >
             <option value="" disabled>
               Choisir un étudiant…
             </option>
             {students.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {s.name} · {CATEGORY_SHORT_LABELS[s.category]}
               </option>
             ))}
           </Select>
@@ -92,7 +133,7 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
           <Select
             name="kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as AppointmentKind)}
+            onChange={(e) => changeKind(e.target.value as AppointmentKind)}
             {...fieldAria("kind", errors.kind)}
           >
             {APPOINTMENT_KINDS.map((k) => (
@@ -155,20 +196,16 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
           </Select>
         </Field>
 
-        <Field
-          id="vehicleId"
-          label="Véhicule"
-          error={errors.vehicleId}
-          hint={needsInstructor ? undefined : "Pas de véhicule pour ce type de rendez-vous."}
-        >
+        <Field id="vehicleId" label="Véhicule" error={errors.vehicleId} hint={vehicleHint}>
           <Select
             name="vehicleId"
-            defaultValue={initial.vehicleId ?? ""}
+            value={needsInstructor ? vehicleId : ""}
+            onChange={(e) => setVehicleId(e.target.value)}
             disabled={!needsInstructor}
-            {...fieldAria("vehicleId", errors.vehicleId, needsInstructor ? undefined : "Pas de véhicule pour ce type de rendez-vous.")}
+            {...fieldAria("vehicleId", errors.vehicleId, vehicleHint)}
           >
-            <option value="">Choisir un véhicule…</option>
-            {vehicles.map((v) => (
+            <option value="">{needsInstructor ? "Automatique (premier véhicule libre)" : "Aucun"}</option>
+            {fittingVehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
               </option>
@@ -184,13 +221,14 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
             name="location"
             list="locations"
             maxLength={120}
-            defaultValue={initial.location}
-            placeholder="Agence centre-ville"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder={defaultLocation(kind)}
             className={controlClasses}
             {...fieldAria("location", errors.location)}
           />
           <datalist id="locations">
-            {LOCATIONS.map((l) => (
+            {SUGGESTED_LOCATIONS.map((l) => (
               <option key={l} value={l} />
             ))}
           </datalist>

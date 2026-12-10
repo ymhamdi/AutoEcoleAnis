@@ -1,34 +1,42 @@
 "use client";
 
-import { CircleAlert, CircleCheck, LoaderCircle, UserX } from "lucide-react";
+import { BadgeCheck, BadgeX, CircleAlert, CircleCheck, LoaderCircle, UserX } from "lucide-react";
 import { controlClasses } from "@/components/ui/form";
 import { completeAppointment, type CompleteLessonState } from "@/lib/server/actions/appointments";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
 
-const OUTCOMES = [
+const LESSON_OUTCOMES = [
   { value: "effectue", label: "Leçon effectuée", icon: CircleCheck },
   { value: "absent", label: "Étudiant absent", icon: UserX },
 ] as const;
 
-/** Instructor closes a past lesson: outcome + optional feedback for the student. */
-export function CompleteLessonForm({ appointmentId }: { appointmentId: number }) {
+const EXAM_OUTCOMES = [
+  { value: "reussi", label: "Réussi", icon: BadgeCheck },
+  { value: "echoue", label: "Échoué", icon: BadgeX },
+  { value: "absent", label: "Absent", icon: UserX },
+] as const;
+
+/** Closes a past appointment: outcome (or exam result) + optional feedback for the student. */
+export function CompleteLessonForm({ appointmentId, exam = false }: { appointmentId: number; exam?: boolean }) {
   const [state, onSubmit, pending] = useFormAction<CompleteLessonState>(completeAppointment, undefined);
   const feedbackId = `feedback-${appointmentId}`;
+  const outcomes = exam ? EXAM_OUTCOMES : LESSON_OUTCOMES;
 
   return (
     <form method="post" onSubmit={onSubmit} className="mt-4 space-y-3 border-t border-white/[0.06] pt-4">
       <input type="hidden" name="id" value={appointmentId} />
 
       <fieldset>
-        <legend className="sr-only">Résultat de la leçon</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {OUTCOMES.map(({ value, label, icon: Icon }) => (
+        <legend className="sr-only">{exam ? "Résultat de l'examen" : "Résultat de la leçon"}</legend>
+        <div className={cn("grid gap-2", exam ? "grid-cols-3" : "grid-cols-2")}>
+          {outcomes.map(({ value, label, icon: Icon }, i) => (
             <label
               key={value}
               className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-white/20 has-[:checked]:border-brand/60 has-[:checked]:bg-brand/10 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
             >
-              <input type="radio" name="outcome" value={value} defaultChecked={value === "effectue"} className="sr-only" />
+              {/* An exam result is never preselected: it must be a deliberate choice. */}
+              <input type="radio" name="outcome" value={value} defaultChecked={!exam && i === 0} required={exam} className="sr-only" />
               <Icon aria-hidden="true" className="size-4 shrink-0 text-brand" />
               {label}
             </label>
@@ -38,14 +46,14 @@ export function CompleteLessonForm({ appointmentId }: { appointmentId: number })
 
       <div>
         <label htmlFor={feedbackId} className="mb-1.5 block text-xs font-semibold text-zinc-300">
-          Bilan pour l&apos;étudiant <span className="font-normal text-zinc-500">(facultatif)</span>
+          {exam ? "Remarque pour l'étudiant" : "Bilan pour l'étudiant"} <span className="font-normal text-zinc-500">(facultatif)</span>
         </label>
         <textarea
           id={feedbackId}
           name="feedback"
           rows={2}
           maxLength={500}
-          placeholder="Points forts, points à travailler…"
+          placeholder={exam ? "Erreurs relevées par l'examinateur…" : "Points forts, points à travailler…"}
           className={cn(controlClasses, "h-auto min-h-11 resize-y py-2.5 text-sm")}
         />
       </div>

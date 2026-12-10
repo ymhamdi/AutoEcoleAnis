@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatTile } from "@/components/ui/StatTile";
-import { KIND_LABELS } from "@/lib/appointments";
+import { isExamKind, KIND_LABELS } from "@/lib/appointments";
 import {
   addDays,
   formatDayHeading,
@@ -77,7 +77,7 @@ export default async function PlanningPage({ searchParams }: PlanningPageProps) 
             <ul className="space-y-3">
               {plan.toValidate.map((a) => (
                 <AppointmentItem key={a.id} appointment={a} perspective="instructor" showDate highlight>
-                  <CompleteLessonForm appointmentId={a.id} />
+                  <CompleteLessonForm appointmentId={a.id} exam={isExamKind(a.kind)} />
                 </AppointmentItem>
               ))}
             </ul>

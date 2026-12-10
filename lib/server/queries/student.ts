@@ -1,8 +1,9 @@
 import "server-only";
+import { examProgress } from "@/lib/exams";
 import type { AppointmentDTO, DossierTile, Lesson, Transaction } from "@/lib/types";
 import { clampPercent } from "@/lib/utils";
 import { db } from "../db";
-import { listAppointments } from "./appointments";
+import { listAppointments, listExamAttempts } from "./appointments";
 
 type ProfileRow = {
   code_progress: number;
@@ -22,13 +23,13 @@ export function getStudentProfile(studentId: number): ProfileRow {
   return row ? { ...row } : DEFAULT_PROFILE;
 }
 
-/** Minutes of completed driving lessons. */
+/** Minutes of completed practical training (Parc + Conduite sessions). */
 export function drivingMinutesDone(studentId: number): number {
   const row = db()
     .prepare(
       `SELECT COALESCE(SUM((julianday(ends_at) - julianday(starts_at)) * 1440), 0) AS minutes
          FROM appointments
-        WHERE student_id = ? AND kind = 'conduite' AND status = 'effectue'`,
+        WHERE student_id = ? AND kind IN ('parc', 'conduite') AND status = 'effectue'`,
     )
     .get(studentId) as { minutes: number };
   return Math.round(row.minutes);
@@ -65,7 +66,7 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
     studentId,
     from: now.toISOString(),
     statuses: ["planifie"],
-    kinds: ["conduite", "examen_conduite"],
+    kinds: ["parc", "conduite", "examen_parc", "examen_conduite"],
     limit: 1,
   });
   const nextLesson: Lesson | null = next
@@ -108,7 +109,7 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
     },
     {
       id: "heures",
-      label: "Heures complétées",
+      label: "Heures pratiques",
       detail: `${hoursDone.toLocaleString("fr-FR")} h / ${profile.hours_required} h`,
       href: "/etudiant/rendez-vous",
     },
@@ -125,9 +126,10 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
       overall: Math.round((code + conduite) / 2),
       breakdown: [
         { label: "Code", value: code, tone: "brand" as const },
-        { label: "Conduite", value: conduite, tone: "muted" as const },
+        { label: "Pratique", value: conduite, tone: "muted" as const },
       ],
     },
+    exams: examProgress(listExamAttempts({ studentId }), now),
     nextLesson,
     codeTraining: { average: averageScore, scoreHistory: scores },
     dossier,

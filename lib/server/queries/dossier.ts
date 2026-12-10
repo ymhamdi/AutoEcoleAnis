@@ -1,0 +1,124 @@
+import "server-only";
+import { isExamKind, phaseOf, PHASES, type Phase } from "@/lib/appointments";
+import type { LicenseCategory } from "@/lib/categories";
+import { minutesBetween } from "@/lib/dates";
+import { examProgress, type ExamProgress } from "@/lib/exams";
+import type { AppointmentDTO, Transaction } from "@/lib/types";
+import { fullName } from "@/lib/utils";
+import { db } from "../db";
+import { listAppointments, listExamAttempts } from "./appointments";
+
+export type StudentIdentity = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  cin: string | null;
+  category: LicenseCategory;
+  codeProgress: number;
+  hoursRequired: number;
+  registeredAt: string | null;
+};
+
+export type StudentFinances = {
+  /** Total of charges (forfait, extras), as a positive amount in DT. */
+  charged: number;
+  /** Total received, in DT. */
+  paid: number;
+  /** What is still owed (never negative). */
+  remaining: number;
+  transactions: Transaction[];
+};
+
+export type StudentDossier = {
+  student: StudentIdentity;
+  exams: ExamProgress;
+  /** Completed training minutes per phase (sessions only, not exams). */
+  minutesByPhase: Record<Phase, number>;
+  /** Every appointment, most recent first. */
+  appointments: AppointmentDTO[];
+  finances: StudentFinances | null;
+};
+
+type IdentityRow = {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string | null;
+  cin: string | null;
+  license: LicenseCategory | null;
+  code_progress: number | null;
+  hours_required: number | null;
+  registered_at: string | null;
+};
+
+export function getStudentIdentity(studentId: number): StudentIdentity | null {
+  const row = db()
+    .prepare(
+      `SELECT u.id, u.first_name, u.last_name, u.email, u.phone,
+              p.cin, p.license, p.code_progress, p.hours_required, p.registered_at
+         FROM users u LEFT JOIN student_profiles p ON p.user_id = u.id
+        WHERE u.id = ? AND u.role = 'eleve' AND u.active = 1`,
+    )
+    .get(studentId) as IdentityRow | undefined;
+  if (!row) return null;
+  return {
+    id: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    name: fullName(row.first_name, row.last_name),
+    email: row.email,
+    phone: row.phone,
+    cin: row.cin,
+    category: row.license ?? "B",
+    codeProgress: row.code_progress ?? 0,
+    hoursRequired: row.hours_required ?? 20,
+    registeredAt: row.registered_at,
+  };
+}
+
+export function getStudentFinances(studentId: number): StudentFinances {
+  const rows = db()
+    .prepare("SELECT id, label, amount_millimes, paid_at FROM payments WHERE student_id = ? ORDER BY paid_at DESC, id DESC")
+    .all(studentId) as { id: number; label: string; amount_millimes: number; paid_at: string }[];
+
+  let chargedMillimes = 0;
+  let paidMillimes = 0;
+  for (const r of rows) {
+    if (r.amount_millimes < 0) chargedMillimes -= r.amount_millimes;
+    else paidMillimes += r.amount_millimes;
+  }
+  return {
+    charged: chargedMillimes / 1000,
+    paid: paidMillimes / 1000,
+    remaining: Math.max(0, chargedMillimes - paidMillimes) / 1000,
+    transactions: rows.map((r) => ({ id: String(r.id), label: r.label, date: r.paid_at, amount: r.amount_millimes / 1000 })),
+  };
+}
+
+export function getStudentDossier(
+  studentId: number,
+  options: { includeFinance: boolean; now?: Date },
+): StudentDossier | null {
+  const student = getStudentIdentity(studentId);
+  if (!student) return null;
+
+  const appointments = listAppointments({ studentId, order: "desc" });
+  const minutesByPhase = Object.fromEntries(PHASES.map((p) => [p, 0])) as Record<Phase, number>;
+  for (const a of appointments) {
+    if (a.status === "effectue" && !isExamKind(a.kind)) {
+      minutesByPhase[phaseOf(a.kind)] += minutesBetween(a.startsAt, a.endsAt);
+    }
+  }
+
+  return {
+    student,
+    exams: examProgress(listExamAttempts({ studentId }), options.now),
+    minutesByPhase,
+    appointments,
+    finances: options.includeFinance ? getStudentFinances(studentId) : null,
+  };
+}

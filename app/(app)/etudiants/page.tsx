@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarPlus, Phone, Search, UserRoundSearch } from "lucide-react";
+import { CalendarPlus, IdCard, Phone, Search, UserRoundSearch } from "lucide-react";
+import { ExamPills } from "@/components/students/ExamPhases";
 import { Avatar } from "@/components/ui/Avatar";
+import { CategoryBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { controlClasses } from "@/components/ui/form";
@@ -39,7 +41,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
         description={
           isInstructor
             ? "Les étudiants avec qui vous avez ou aurez une leçon."
-            : "Progression, heures de conduite, prochain rendez-vous et solde de chaque étudiant."
+            : "Examens, progression, prochain rendez-vous et solde de chaque étudiant. Ouvrez un nom pour voir son dossier."
         }
       />
 
@@ -53,7 +55,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
           name="q"
           type="search"
           defaultValue={query}
-          placeholder="Nom, e-mail ou téléphone…"
+          placeholder="Nom, CIN, téléphone ou catégorie…"
           className={cn(controlClasses, "pl-10")}
         />
       </form>
@@ -67,12 +69,13 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
           <>
             {/* Desktop table */}
             <div className="-mx-2 hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[960px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.06] text-xs uppercase tracking-wide text-zinc-500">
                     <th scope="col" className="px-2 pb-3 font-semibold">Étudiant</th>
+                    <th scope="col" className="px-2 pb-3 font-semibold">Examens</th>
                     <th scope="col" className="px-2 pb-3 font-semibold">Code</th>
-                    <th scope="col" className="px-2 pb-3 font-semibold">Conduite</th>
+                    <th scope="col" className="px-2 pb-3 font-semibold">Pratique</th>
                     <th scope="col" className="px-2 pb-3 font-semibold">Prochain rendez-vous</th>
                     {!isInstructor && <th scope="col" className="px-2 pb-3 text-right font-semibold">Solde</th>}
                     {canPlan && <th scope="col" className="px-2 pb-3"><span className="sr-only">Actions</span></th>}
@@ -83,6 +86,9 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
                     <tr key={s.id} className="transition-colors hover:bg-white/[0.025]">
                       <td className="px-2 py-3.5">
                         <Identity student={s} />
+                      </td>
+                      <td className="px-2 py-3.5">
+                        <ExamPills exams={s.exams} />
                       </td>
                       <td className="w-36 px-2 py-3.5">
                         <CodeProgress student={s} />
@@ -117,6 +123,9 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
                     <Identity student={s} />
                     {canPlan && <PlanLink studentId={s.id} name={s.name} />}
                   </div>
+                  <div className="mt-3">
+                    <ExamPills exams={s.exams} />
+                  </div>
                   <div className="mt-4 grid grid-cols-2 gap-4">
                     <CodeProgress student={s} />
                     <DrivingProgress student={s} />
@@ -143,13 +152,27 @@ function Identity({ student: s }: { student: StudentRow }) {
     <div className="flex min-w-0 items-center gap-3">
       <Avatar name={s.name} size="sm" />
       <div className="min-w-0">
-        <p className="truncate font-semibold text-white">{s.name}</p>
-        {s.phone && (
-          <a href={`tel:+216${s.phone.replace(/\s/g, "")}`} className="flex items-center gap-1 text-xs text-zinc-400 hover:text-brand">
-            <Phone aria-hidden="true" className="size-3" />
-            <span className="tabular-nums">{s.phone}</span>
-          </a>
-        )}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Link href={`/etudiants/${s.id}`} className="truncate font-semibold text-white hover:text-brand">
+            {s.name}
+          </Link>
+          <CategoryBadge category={s.category} short />
+        </p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-zinc-400">
+          {s.phone && (
+            <a href={`tel:+216${s.phone.replace(/\s/g, "")}`} className="flex items-center gap-1 hover:text-brand">
+              <Phone aria-hidden="true" className="size-3" />
+              <span className="tabular-nums">{s.phone}</span>
+            </a>
+          )}
+          {s.cin && (
+            <span className="flex items-center gap-1">
+              <IdCard aria-hidden="true" className="size-3" />
+              <span className="sr-only">CIN </span>
+              <span className="tabular-nums">{s.cin}</span>
+            </span>
+          )}
+        </p>
       </div>
     </div>
   );
@@ -173,12 +196,12 @@ function DrivingProgress({ student: s }: { student: StudentRow }) {
   return (
     <div>
       <p className="mb-1.5 flex justify-between gap-2 text-xs">
-        <span className="text-zinc-500 md:sr-only">Conduite</span>
+        <span className="text-zinc-500 md:sr-only">Pratique</span>
         <span className="font-semibold text-zinc-200 tabular-nums">
           {formatHours(s.minutesDone)} h <span className="font-normal text-zinc-500">/ {s.hoursRequired} h</span>
         </span>
       </p>
-      <Meter value={percent} label={`Heures de conduite de ${s.name}`} />
+      <Meter value={percent} label={`Heures pratiques (parc + conduite) de ${s.name}`} />
     </div>
   );
 }

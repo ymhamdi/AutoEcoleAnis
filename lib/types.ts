@@ -1,5 +1,6 @@
 // Plain data shapes passed from the server layer to components (DTOs).
-import type { AppointmentKind, AppointmentStatus } from "./appointments";
+import type { AppointmentKind, AppointmentStatus, ExamResult } from "./appointments";
+import type { LicenseCategory } from "./categories";
 import type { Role } from "./roles";
 
 export type SessionUser = {
@@ -19,10 +20,15 @@ export type Person = {
 
 export type Ref = { id: number; name: string };
 
+/** A student or vehicle in a picker, with the licence category it belongs to. */
+export type CategorizedRef = Ref & { category: LicenseCategory };
+
 export type AppointmentDTO = {
   id: number;
   kind: AppointmentKind;
   status: AppointmentStatus;
+  /** Official exams only, once the result is recorded. */
+  examResult: ExamResult | null;
   startsAt: string; // UTC ISO
   endsAt: string; // UTC ISO
   student: Ref;

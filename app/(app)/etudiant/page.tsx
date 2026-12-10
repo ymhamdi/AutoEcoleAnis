@@ -7,6 +7,8 @@ import {
   PaymentsCard,
   PlanningCard,
 } from "@/components/dashboard";
+import { ExamPhaseTiles } from "@/components/students/ExamPhases";
+import { Card } from "@/components/ui/Card";
 import { getStudentDashboard } from "@/lib/server/queries/student";
 import { requireRole } from "@/lib/server/session";
 
@@ -22,6 +24,10 @@ export default async function StudentDashboardPage() {
         <Greeting name={user.firstName} />
         <FormationGlobale overall={data.formation.overall} breakdown={data.formation.breakdown} />
       </div>
+
+      <Card title="Mes examens" index={0}>
+        <ExamPhaseTiles exams={data.exams} />
+      </Card>
 
       <div className="grid gap-5 md:grid-cols-2 lg:gap-6">
         <PlanningCard

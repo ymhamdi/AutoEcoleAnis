@@ -92,7 +92,7 @@ export default async function ManagerOverviewPage() {
         <StatTile
           label="Leçons à valider"
           value={o.toValidateCount}
-          hint={o.toValidateCount ? "Passées, sans bilan du moniteur" : "Tout est à jour"}
+          hint={o.toValidateCount ? "Terminées sans résultat · voir l'agenda" : "Tout est à jour"}
           icon={ClipboardCheck}
           highlight={o.toValidateCount > 0}
           index={5}
@@ -148,7 +148,7 @@ export default async function ManagerOverviewPage() {
                 {o.debtors.map((d) => (
                   <li key={d.id}>
                     <Link
-                      href={`/etudiants?q=${encodeURIComponent(d.name)}`}
+                      href={`/etudiants/${d.id}`}
                       className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-white/[0.03]"
                     >
                       <Avatar name={d.name} size="sm" />

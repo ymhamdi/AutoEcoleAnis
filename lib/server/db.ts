@@ -6,6 +6,8 @@ import { seedDatabase } from "./seed";
 
 const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "anis.db");
 
+// Base schema (version 0). Later changes go in MIGRATIONS below — never edit
+// this block, or existing databases and new ones would drift apart.
 const SCHEMA = /* sql */ `
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY,
@@ -84,9 +86,93 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `;
 
+// Migration N brings the database from user_version N to N + 1. Append only.
+const CATEGORY_CHECK = "('B', 'BH', 'C', 'CE', 'D')";
+
+const MIGRATIONS: { name: string; sql: string }[] = [
+  {
+    name: "phases-parc-categories-cin",
+    sql: /* sql */ `
+      -- Students: checked licence category + national ID card (CIN, 8 digits).
+      CREATE TABLE student_profiles_new (
+        user_id             INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        license             TEXT NOT NULL DEFAULT 'B' CHECK (license IN ${CATEGORY_CHECK}),
+        cin                 TEXT CHECK (cin IS NULL OR (length(cin) = 8 AND cin NOT GLOB '*[^0-9]*')),
+        code_progress       INTEGER NOT NULL DEFAULT 0 CHECK (code_progress BETWEEN 0 AND 100),
+        hours_required      INTEGER NOT NULL DEFAULT 20,
+        documents_validated INTEGER NOT NULL DEFAULT 0,
+        documents_required  INTEGER NOT NULL DEFAULT 4,
+        registered_at       TEXT NOT NULL
+      );
+      INSERT INTO student_profiles_new
+             (user_id, license, code_progress, hours_required, documents_validated, documents_required, registered_at)
+      SELECT user_id, CASE WHEN license IN ${CATEGORY_CHECK} THEN license ELSE 'B' END,
+             code_progress, hours_required, documents_validated, documents_required, registered_at
+        FROM student_profiles;
+      DROP TABLE student_profiles;
+      ALTER TABLE student_profiles_new RENAME TO student_profiles;
+      CREATE UNIQUE INDEX idx_student_profiles_cin ON student_profiles(cin) WHERE cin IS NOT NULL;
+
+      -- Vehicles: registration series ("261" in "261 TU 4821") + the category they serve.
+      ALTER TABLE vehicles ADD COLUMN serie TEXT;
+      ALTER TABLE vehicles ADD COLUMN category TEXT NOT NULL DEFAULT 'B' CHECK (category IN ${CATEGORY_CHECK});
+      ALTER TABLE vehicles ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+      UPDATE vehicles SET serie = substr(plate, 1, instr(plate, ' ') - 1) WHERE instr(plate, ' ') > 1;
+
+      -- Appointments: Parc phase (sessions + exam) and the result of official exams.
+      CREATE TABLE appointments_new (
+        id                  INTEGER PRIMARY KEY,
+        student_id          INTEGER NOT NULL REFERENCES users(id),
+        instructor_id       INTEGER REFERENCES users(id),
+        vehicle_id          INTEGER REFERENCES vehicles(id),
+        kind                TEXT NOT NULL CHECK (kind IN ('code', 'parc', 'conduite', 'examen_code', 'examen_parc', 'examen_conduite')),
+        starts_at           TEXT NOT NULL,
+        ends_at             TEXT NOT NULL,
+        status              TEXT NOT NULL DEFAULT 'planifie' CHECK (status IN ('planifie', 'effectue', 'absent', 'annule')),
+        exam_result         TEXT CHECK (exam_result IN ('reussi', 'echoue')),
+        location            TEXT,
+        notes               TEXT,
+        instructor_feedback TEXT,
+        created_by          INTEGER REFERENCES users(id),
+        created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        CHECK (ends_at > starts_at),
+        CHECK (exam_result IS NULL OR (status = 'effectue' AND kind IN ('examen_code', 'examen_parc', 'examen_conduite')))
+      );
+      INSERT INTO appointments_new
+             (id, student_id, instructor_id, vehicle_id, kind, starts_at, ends_at, status, location, notes,
+              instructor_feedback, created_by, created_at, updated_at)
+      SELECT id, student_id, instructor_id, vehicle_id, kind, starts_at, ends_at, status, location, notes,
+             instructor_feedback, created_by, created_at, updated_at
+        FROM appointments;
+      DROP TABLE appointments;
+      ALTER TABLE appointments_new RENAME TO appointments;
+      CREATE INDEX idx_appointments_start      ON appointments(starts_at);
+      CREATE INDEX idx_appointments_instructor ON appointments(instructor_id, starts_at);
+      CREATE INDEX idx_appointments_student    ON appointments(student_id, starts_at);
+      CREATE INDEX idx_appointments_vehicle    ON appointments(vehicle_id, starts_at);
+    `,
+  },
+];
+
+/** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */
+function migrate(conn: DatabaseSync) {
+  for (;;) {
+    const done = transaction(conn, () => {
+      const { user_version: version } = conn.prepare("PRAGMA user_version").get() as { user_version: number };
+      const migration = MIGRATIONS[version];
+      if (!migration) return true;
+      conn.exec(migration.sql);
+      conn.exec(`PRAGMA user_version = ${version + 1}`);
+      return false;
+    });
+    if (done) return;
+  }
+}
+
 const globalForDb = globalThis as unknown as { __anisDb?: DatabaseSync };
 
-/** Lazily opened singleton (survives dev hot reloads). Creates and seeds the DB on first use. */
+/** Lazily opened singleton (survives dev hot reloads). Creates, migrates and seeds the DB on first use. */
 export function db(): DatabaseSync {
   if (globalForDb.__anisDb) return globalForDb.__anisDb;
 
@@ -94,6 +180,7 @@ export function db(): DatabaseSync {
   const conn = new DatabaseSync(DB_PATH);
   conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   conn.exec(SCHEMA);
+  migrate(conn);
 
   const { count } = conn.prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number };
   if (count === 0) transaction(conn, () => seedDatabase(conn));

@@ -2,11 +2,29 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { DURATION_OPTIONS, isKind, KINDS_WITH_INSTRUCTOR } from "@/lib/appointments";
-import { formatTimeRange, isDateKey, isTimeKey, zonedTimeToUtc } from "@/lib/dates";
+import {
+  DURATION_OPTIONS,
+  EXAM_RESULT_LABELS,
+  isExamKind,
+  isKind,
+  KINDS_WITH_INSTRUCTOR,
+  PHASE_LABELS,
+  phaseOf,
+} from "@/lib/appointments";
+import { CATEGORY_LABELS } from "@/lib/categories";
+import { formatShortDate, formatTimeRange, isDateKey, isTimeKey, zonedTimeToUtc } from "@/lib/dates";
+import { examPhaseState } from "@/lib/exams";
 import type { AppointmentDTO } from "@/lib/types";
 import { db, nowIso, transaction } from "../db";
-import { findConflicts, getAppointment, userHasRole, vehicleExists } from "../queries/appointments";
+import {
+  findConflicts,
+  findFreeVehicle,
+  getAppointment,
+  getStudentCategory,
+  getVehicleCategory,
+  listExamAttempts,
+  userHasRole,
+} from "../queries/appointments";
 import { requireRole } from "../session";
 
 export type AppointmentField =
@@ -65,8 +83,28 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
   if (!needsInstructor) vehicleId = null;
   if (needsInstructor && !instructorId) fieldErrors.instructorId = "Un moniteur est requis pour ce type.";
   else if (instructorId && !userHasRole(instructorId, "instructeur")) fieldErrors.instructorId = "Moniteur introuvable.";
-  if (needsInstructor && !vehicleId) fieldErrors.vehicleId = "Choisissez un véhicule.";
-  else if (vehicleId && !vehicleExists(vehicleId)) fieldErrors.vehicleId = "Véhicule introuvable.";
+
+  // Practical sessions use a vehicle of the student's own category. No vehicle
+  // chosen = pick the first free one at save time.
+  const category = studentId && !fieldErrors.studentId ? getStudentCategory(studentId) : null;
+  if (vehicleId) {
+    const vehicleCategory = getVehicleCategory(vehicleId);
+    if (!vehicleCategory) fieldErrors.vehicleId = "Véhicule introuvable.";
+    else if (category && vehicleCategory !== category) {
+      fieldErrors.vehicleId = `Ce véhicule ne correspond pas à la catégorie de l'élève (${CATEGORY_LABELS[category]}).`;
+    }
+  }
+
+  // One official exam per phase at a time, and none once the phase is passed.
+  if (isKind(kind) && isExamKind(kind) && studentId && !fieldErrors.studentId) {
+    const phase = phaseOf(kind);
+    const state = examPhaseState(listExamAttempts({ studentId }).filter((a) => a.phase === phase && a.id !== id));
+    if (state.status === "reussi") {
+      fieldErrors.kind = `L'examen ${PHASE_LABELS[phase].toLowerCase()} est déjà réussi pour cet élève.`;
+    } else if ((state.status === "programme" || state.status === "a_saisir") && state.date) {
+      fieldErrors.kind = `Un examen ${PHASE_LABELS[phase].toLowerCase()} est déjà programmé le ${formatShortDate(state.date)}.`;
+    }
+  }
 
   if (!isDateKey(date)) fieldErrors.date = "Date invalide.";
   if (!isTimeKey(time)) fieldErrors.time = "Heure invalide.";
@@ -92,13 +130,17 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
 
   const startsAt = zonedTimeToUtc(date, time).toISOString();
   const endsAt = new Date(new Date(startsAt).getTime() + duration * 60_000).toISOString();
-  const resources = { studentId: studentId!, instructorId, vehicleId };
 
   // Check + write in one immediate transaction so concurrent bookings can't double-book.
   const conn = db();
-  const conflicts = transaction(conn, () => {
+  const outcome = transaction(conn, () => {
+    if (needsInstructor && !vehicleId) {
+      vehicleId = findFreeVehicle({ category: category!, startsAt, endsAt, excludeId: id ?? undefined });
+      if (!vehicleId) return { noVehicle: true as const };
+    }
+    const resources = { studentId: studentId!, instructorId, vehicleId };
     const found = findConflicts({ startsAt, endsAt, ...resources, excludeId: id ?? undefined });
-    if (found.length > 0) return found;
+    if (found.length > 0) return { conflicts: found.map((c) => describeConflict(c, resources)) };
 
     const values = {
       studentId: studentId!,
@@ -129,14 +171,17 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
         )
         .run({ ...values, userId: user.id });
     }
-    return [];
+    return { saved: true as const };
   });
 
-  if (conflicts.length > 0) {
+  if ("noVehicle" in outcome) {
     return {
       error: "Ce créneau n'est pas disponible.",
-      conflicts: conflicts.map((c) => describeConflict(c, resources)),
+      fieldErrors: { vehicleId: `Aucun véhicule ${CATEGORY_LABELS[category!]} n'est libre sur ce créneau.` },
     };
+  }
+  if ("conflicts" in outcome) {
+    return { error: "Ce créneau n'est pas disponible.", conflicts: outcome.conflicts };
   }
 
   revalidatePath("/", "layout");
@@ -159,11 +204,10 @@ export type CompleteLessonState = { error?: string; success?: string } | undefin
 export async function completeAppointment(_prev: CompleteLessonState, formData: FormData): Promise<CompleteLessonState> {
   const user = await requireRole("instructeur", "secretariat", "direction");
   const id = parseId(formData.get("id"));
-  const outcome = formData.get("outcome");
+  const outcome = String(formData.get("outcome") ?? "");
   const feedback = text(formData.get("feedback"));
 
   if (!id) return { error: "Rendez-vous invalide." };
-  if (outcome !== "effectue" && outcome !== "absent") return { error: "Indiquez si la leçon a eu lieu." };
   if (feedback.length > 500) return { error: "Le bilan est limité à 500 caractères." };
 
   const existing = getAppointment(id);
@@ -172,12 +216,26 @@ export async function completeAppointment(_prev: CompleteLessonState, formData: 
     return { error: "Ce rendez-vous ne vous est pas attribué." };
   }
   if (existing.status !== "planifie") return { error: "Ce rendez-vous a déjà été traité." };
-  if (existing.startsAt > nowIso()) return { error: "Une leçon ne peut être validée qu'après son début." };
+  if (existing.startsAt > nowIso()) return { error: "Un rendez-vous ne peut être validé qu'après son début." };
+
+  // Exams record a result (réussi / échoué); sessions only whether they took place.
+  const exam = isExamKind(existing.kind);
+  const allowed = exam ? ["reussi", "echoue", "absent"] : ["effectue", "absent"];
+  if (!allowed.includes(outcome)) {
+    return { error: exam ? "Indiquez le résultat de l'examen." : "Indiquez si la leçon a eu lieu." };
+  }
+  const status = outcome === "absent" ? "absent" : "effectue";
+  const examResult = exam && outcome !== "absent" ? outcome : null;
 
   db()
-    .prepare("UPDATE appointments SET status = ?, instructor_feedback = ?, updated_at = ? WHERE id = ? AND status = 'planifie'")
-    .run(outcome, feedback || null, nowIso(), id);
+    .prepare(
+      `UPDATE appointments SET status = ?, exam_result = ?, instructor_feedback = ?, updated_at = ?
+        WHERE id = ? AND status = 'planifie'`,
+    )
+    .run(status, examResult, feedback || null, nowIso(), id);
 
   revalidatePath("/", "layout");
-  return { success: outcome === "effectue" ? "Leçon validée." : "Absence enregistrée." };
+  if (outcome === "absent") return { success: "Absence enregistrée." };
+  if (exam) return { success: `Résultat enregistré : ${EXAM_RESULT_LABELS[outcome as "reussi" | "echoue"]}.` };
+  return { success: "Leçon validée." };
 }

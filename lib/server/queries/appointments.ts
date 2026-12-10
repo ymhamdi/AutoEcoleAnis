@@ -1,12 +1,14 @@
 import "server-only";
 import type { SQLInputValue } from "node:sqlite";
-import type { AppointmentKind, AppointmentStatus } from "@/lib/appointments";
-import type { AppointmentDTO, Ref } from "@/lib/types";
+import { phaseOf, type AppointmentKind, type AppointmentStatus, type ExamResult } from "@/lib/appointments";
+import type { LicenseCategory } from "@/lib/categories";
+import type { ExamAttempt } from "@/lib/exams";
+import type { AppointmentDTO, CategorizedRef, Ref } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
 
 const BASE_SELECT = /* sql */ `
-  SELECT a.id, a.kind, a.status, a.starts_at, a.ends_at, a.location, a.notes, a.instructor_feedback,
+  SELECT a.id, a.kind, a.status, a.exam_result, a.starts_at, a.ends_at, a.location, a.notes, a.instructor_feedback,
          s.id AS student_id, s.first_name AS student_first, s.last_name AS student_last,
          i.id AS instructor_id, i.first_name AS instructor_first, i.last_name AS instructor_last,
          v.id AS vehicle_id, v.name AS vehicle_name
@@ -19,6 +21,7 @@ type AppointmentRow = {
   id: number;
   kind: AppointmentKind;
   status: AppointmentStatus;
+  exam_result: ExamResult | null;
   starts_at: string;
   ends_at: string;
   location: string | null;
@@ -39,6 +42,7 @@ function toDTO(row: AppointmentRow): AppointmentDTO {
     id: row.id,
     kind: row.kind,
     status: row.status,
+    examResult: row.exam_result,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     location: row.location,
@@ -130,34 +134,104 @@ export function findConflicts(input: {
 
 type NameRow = { id: number; first_name: string; last_name: string };
 
-function listUsersByRole(role: "eleve" | "instructeur"): Ref[] {
+export function listInstructorOptions(): Ref[] {
   return (
     db()
-      .prepare("SELECT id, first_name, last_name FROM users WHERE role = ? AND active = 1 ORDER BY first_name, last_name")
-      .all(role) as NameRow[]
+      .prepare("SELECT id, first_name, last_name FROM users WHERE role = 'instructeur' AND active = 1 ORDER BY first_name, last_name")
+      .all() as NameRow[]
   ).map((r) => ({ id: r.id, name: fullName(r.first_name, r.last_name) }));
 }
 
-export const listStudentOptions = () => listUsersByRole("eleve");
-export const listInstructorOptions = () => listUsersByRole("instructeur");
-
-export function listVehicleOptions(): (Ref & { transmission: string })[] {
+export function listStudentOptions(): CategorizedRef[] {
   return (
-    db().prepare("SELECT id, name, plate, transmission FROM vehicles ORDER BY name").all() as {
-      id: number;
-      name: string;
-      plate: string;
-      transmission: string;
-    }[]
-  ).map((v) => ({ id: v.id, name: `${v.name} · ${v.plate}`, transmission: v.transmission }));
+    db()
+      .prepare(
+        `SELECT u.id, u.first_name, u.last_name, COALESCE(p.license, 'B') AS category
+           FROM users u LEFT JOIN student_profiles p ON p.user_id = u.id
+          WHERE u.role = 'eleve' AND u.active = 1
+          ORDER BY u.first_name, u.last_name`,
+      )
+      .all() as (NameRow & { category: LicenseCategory })[]
+  ).map((r) => ({ id: r.id, name: fullName(r.first_name, r.last_name), category: r.category }));
+}
+
+export function listVehicleOptions(): CategorizedRef[] {
+  return (
+    db()
+      .prepare("SELECT id, name, plate, category FROM vehicles WHERE active = 1 ORDER BY category, serie, name")
+      .all() as { id: number; name: string; plate: string; category: LicenseCategory }[]
+  ).map((v) => ({ id: v.id, name: `${v.name} · ${v.plate}`, category: v.category }));
 }
 
 export function userHasRole(userId: number, role: "eleve" | "instructeur") {
   return Boolean(db().prepare("SELECT 1 FROM users WHERE id = ? AND role = ? AND active = 1").get(userId, role));
 }
 
-export function vehicleExists(vehicleId: number) {
-  return Boolean(db().prepare("SELECT 1 FROM vehicles WHERE id = ?").get(vehicleId));
+/** Category of an active vehicle, or null if it doesn't exist. */
+export function getVehicleCategory(vehicleId: number): LicenseCategory | null {
+  const row = db().prepare("SELECT category FROM vehicles WHERE id = ? AND active = 1").get(vehicleId) as
+    | { category: LicenseCategory }
+    | undefined;
+  return row?.category ?? null;
+}
+
+export function getStudentCategory(studentId: number): LicenseCategory {
+  const row = db().prepare("SELECT license FROM student_profiles WHERE user_id = ?").get(studentId) as
+    | { license: LicenseCategory }
+    | undefined;
+  return row?.license ?? "B";
+}
+
+/** First active vehicle of the category with no active appointment overlapping [startsAt, endsAt). */
+export function findFreeVehicle(input: {
+  category: LicenseCategory;
+  startsAt: string;
+  endsAt: string;
+  excludeId?: number;
+}): number | null {
+  const row = db()
+    .prepare(
+      `SELECT v.id FROM vehicles v
+        WHERE v.active = 1 AND v.category = :category
+          AND NOT EXISTS (
+                SELECT 1 FROM appointments a
+                 WHERE a.vehicle_id = v.id AND a.id != :excludeId
+                   AND a.status IN ('planifie', 'effectue')
+                   AND a.starts_at < :endsAt AND a.ends_at > :startsAt)
+        ORDER BY v.serie, v.id
+        LIMIT 1`,
+    )
+    .get({ category: input.category, startsAt: input.startsAt, endsAt: input.endsAt, excludeId: input.excludeId ?? -1 }) as
+    | { id: number }
+    | undefined;
+  return row?.id ?? null;
+}
+
+/** Official exam appointments (any status), oldest first. */
+export function listExamAttempts(filters: { studentId?: number } = {}): ExamAttempt[] {
+  const rows = db()
+    .prepare(
+      `SELECT id, student_id, kind, starts_at, status, exam_result FROM appointments
+        WHERE kind IN ('examen_code', 'examen_parc', 'examen_conduite')
+          AND (:studentId IS NULL OR student_id = :studentId)
+        ORDER BY starts_at`,
+    )
+    .all({ studentId: filters.studentId ?? null }) as {
+    id: number;
+    student_id: number;
+    kind: AppointmentKind;
+    starts_at: string;
+    status: AppointmentStatus;
+    exam_result: ExamResult | null;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    studentId: r.student_id,
+    phase: phaseOf(r.kind),
+    startsAt: r.starts_at,
+    status: r.status,
+    result: r.exam_result,
+  }));
 }
 
 /** Number of non-cancelled appointments per local day key in [from, to). */
