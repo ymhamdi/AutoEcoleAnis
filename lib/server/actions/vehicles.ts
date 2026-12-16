@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isDateKey, toDateKey } from "@/lib/dates";
+import { parseDinars } from "@/lib/utils";
 import { db } from "../db";
 import { getVehicle } from "../queries/vehicles";
 import { requireRole } from "../session";
@@ -57,8 +58,7 @@ export async function saveAssurance(_prev: AssuranceFormState, formData: FormDat
   const numeroPolice = text(formData.get("numeroPolice"));
   const dateDebut = text(formData.get("dateDebut"));
   const dateExpiration = text(formData.get("dateExpiration"));
-  // "1 250,500" and "1250.5" are both accepted, down to the millime.
-  const montant = text(formData.get("montantAnnuel")).replace(/\s/g, "").replace(",", ".");
+  const montantAnnuel = parseDinars(text(formData.get("montantAnnuel")));
 
   const fieldErrors: Partial<Record<AssuranceField, string>> = {};
   if (!compagnie) fieldErrors.compagnie = "Indiquez la compagnie d'assurance.";
@@ -70,7 +70,7 @@ export async function saveAssurance(_prev: AssuranceFormState, formData: FormDat
   else if (!fieldErrors.dateDebut && dateExpiration <= dateDebut) {
     fieldErrors.dateExpiration = "L'expiration doit être après le début.";
   }
-  if (!/^\d{1,6}(\.\d{1,3})?$/.test(montant)) fieldErrors.montantAnnuel = "Montant en DT, par exemple 950 ou 950,500.";
+  if (montantAnnuel === null) fieldErrors.montantAnnuel = "Montant en DT, par exemple 950 ou 950,500.";
   if (Object.keys(fieldErrors).length > 0) return { error: "Vérifiez les champs indiqués.", fieldErrors };
 
   db()
@@ -80,7 +80,7 @@ export async function saveAssurance(_prev: AssuranceFormState, formData: FormDat
               assurance_date_expiration = ?, assurance_montant_annuel_millimes = ?
         WHERE id = ?`,
     )
-    .run(compagnie, numeroPolice, dateDebut, dateExpiration, Math.round(Number(montant) * 1000), vehicle.id);
+    .run(compagnie, numeroPolice, dateDebut, dateExpiration, montantAnnuel, vehicle.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }

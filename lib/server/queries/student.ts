@@ -37,7 +37,7 @@ export function drivingMinutesDone(studentId: number): number {
 
 export function studentBalance(studentId: number): number {
   const row = db()
-    .prepare("SELECT COALESCE(SUM(amount_millimes), 0) AS total FROM payments WHERE student_id = ?")
+    .prepare("SELECT COALESCE(SUM(amount_millimes), 0) AS total FROM payments WHERE student_id = ? AND cancelled_at IS NULL")
     .get(studentId) as { total: number };
   return row.total / 1000;
 }
@@ -90,7 +90,7 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
 
   const transactions: Transaction[] = (
     conn
-      .prepare("SELECT id, label, amount_millimes, paid_at FROM payments WHERE student_id = ? ORDER BY paid_at DESC LIMIT 3")
+      .prepare("SELECT id, label, amount_millimes, paid_at FROM payments WHERE student_id = ? AND cancelled_at IS NULL ORDER BY paid_at DESC LIMIT 3")
       .all(studentId) as { id: number; label: string; amount_millimes: number; paid_at: string }[]
   ).map((r) => ({ id: String(r.id), label: r.label, date: r.paid_at, amount: r.amount_millimes / 1000 }));
 

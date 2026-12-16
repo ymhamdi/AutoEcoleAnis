@@ -1,0 +1,116 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { isDateKey, toDateKey, zonedTimeToUtc } from "@/lib/dates";
+import { isPaymentMode, PAYMENT_LEDGER_LABELS } from "@/lib/payments";
+import type { PaymentDTO } from "@/lib/types";
+import { formatMoney, parseDinars } from "@/lib/utils";
+import { db, nowIso, transaction } from "../db";
+import { listPayments, nextReceiptNumber, remainingMillimes } from "../queries/payments";
+import { getStudentIdentity } from "../queries/dossier";
+import { requireRole } from "../session";
+
+export type PaymentField = "studentId" | "montant" | "mode" | "date";
+
+export type PaymentFormState =
+  | {
+      error?: string;
+      fieldErrors?: Partial<Record<PaymentField, string>>;
+      /** Nothing was saved: more than the student owes. Resubmit with confirmOverpaid = key to go ahead. */
+      warning?: { key: string; title: string; details: string[] };
+      /** The payment just recorded, ready for its receipt. */
+      payment?: PaymentDTO;
+    }
+  | undefined;
+
+const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
+
+/** Records a payment (avance) and gives it the next receipt number. */
+export async function savePayment(_prev: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
+  const user = await requireRole("secretariat", "direction");
+
+  const studentId = Number(formData.get("studentId"));
+  const student = Number.isInteger(studentId) && studentId > 0 ? getStudentIdentity(studentId) : null;
+  const amount = parseDinars(text(formData.get("montant")));
+  const mode = formData.get("mode");
+  const date = text(formData.get("date"));
+  const today = toDateKey();
+
+  const fieldErrors: Partial<Record<PaymentField, string>> = {};
+  if (!student) fieldErrors.studentId = "Choisissez un étudiant.";
+  if (amount === null) fieldErrors.montant = "Montant en DT, par exemple 300 ou 300,500.";
+  else if (amount === 0) fieldErrors.montant = "Le montant doit être supérieur à 0.";
+  if (!isPaymentMode(mode)) fieldErrors.mode = "Choisissez un mode de paiement.";
+  if (!isDateKey(date)) fieldErrors.date = "Date invalide.";
+  else if (date > today) fieldErrors.date = "Cette date est dans le futur.";
+  else if (date < "2000-01-01") fieldErrors.date = "Vérifiez l'année.";
+  if (!student || !amount || !isPaymentMode(mode) || Object.keys(fieldErrors).length > 0) {
+    return { error: "Vérifiez les champs indiqués.", fieldErrors };
+  }
+
+  // One immediate transaction: the remaining amount and the receipt number can't change under us.
+  const conn = db();
+  const outcome = transaction(conn, () => {
+    const remaining = remainingMillimes(student.id);
+    if (amount > remaining) {
+      const key = [student.id, amount, remaining].join("|");
+      if (formData.get("confirmOverpaid") !== key) {
+        return {
+          warning: {
+            key,
+            title: `Ce montant dépasse ce que ${student.name} doit encore.`,
+            details: [
+              `Montant saisi : ${formatMoney(amount / 1000)}`,
+              `Reste à payer : ${formatMoney(remaining / 1000)}`,
+              `Avoir après ce paiement : ${formatMoney((amount - remaining) / 1000)}`,
+            ],
+          },
+        };
+      }
+    }
+
+    const now = nowIso();
+    const { lastInsertRowid } = conn
+      .prepare(
+        `INSERT INTO payments (student_id, label, amount_millimes, paid_at, recorded_by, mode, receipt_number)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        student.id,
+        PAYMENT_LEDGER_LABELS[mode],
+        amount,
+        date === today ? now : zonedTimeToUtc(date, "12:00").toISOString(),
+        user.id,
+        mode,
+        nextReceiptNumber(today.slice(0, 4)),
+      );
+    return { id: Number(lastInsertRowid) };
+  });
+
+  if ("warning" in outcome) return { warning: outcome.warning };
+  revalidatePath("/", "layout");
+  return { payment: listPayments({ id: outcome.id })[0] };
+}
+
+export type CancelPaymentState = { ok?: boolean; error?: string } | undefined;
+
+/** Cancels a payment recorded by mistake: it stays on record with its reason, but no longer counts. */
+export async function cancelPayment(_prev: CancelPaymentState, formData: FormData): Promise<CancelPaymentState> {
+  const user = await requireRole("secretariat", "direction");
+  const id = Number(formData.get("id"));
+  const reason = text(formData.get("reason"));
+  if (!Number.isInteger(id) || id <= 0) return { error: "Paiement introuvable." };
+  if (!reason) return { error: "Indiquez le motif de l'annulation." };
+  if (reason.length > 200) return { error: "Le motif est limité à 200 caractères." };
+
+  const { changes } = db()
+    .prepare(
+      `UPDATE payments SET cancelled_at = ?, cancelled_by = ?, cancel_reason = ?
+        WHERE id = ? AND amount_millimes > 0 AND cancelled_at IS NULL`,
+    )
+    .run(nowIso(), user.id, reason, id);
+  if (changes === 0) return { error: "Ce paiement est introuvable ou déjà annulé." };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

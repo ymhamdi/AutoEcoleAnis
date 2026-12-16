@@ -3,10 +3,11 @@ import { isExamKind, phaseOf, PHASES, type Phase } from "@/lib/appointments";
 import type { LicenseCategory } from "@/lib/categories";
 import { minutesBetween } from "@/lib/dates";
 import { examProgress, type ExamProgress } from "@/lib/exams";
-import type { AppointmentDTO, Transaction } from "@/lib/types";
+import type { AppointmentDTO, PaymentDTO, Transaction } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
 import { listAppointments, listExamAttempts } from "./appointments";
+import { listPayments } from "./payments";
 
 export type StudentIdentity = {
   id: number;
@@ -29,7 +30,10 @@ export type StudentFinances = {
   paid: number;
   /** What is still owed (never negative). */
   remaining: number;
-  transactions: Transaction[];
+  /** Paid beyond what was charged. */
+  credit: number;
+  /** Charges and payments; `payment` is set on payments (cancelled ones included). */
+  transactions: (Transaction & { payment: PaymentDTO | null })[];
 };
 
 export type StudentDossier = {
@@ -82,12 +86,14 @@ export function getStudentIdentity(studentId: number): StudentIdentity | null {
 
 export function getStudentFinances(studentId: number): StudentFinances {
   const rows = db()
-    .prepare("SELECT id, label, amount_millimes, paid_at FROM payments WHERE student_id = ? ORDER BY paid_at DESC, id DESC")
-    .all(studentId) as { id: number; label: string; amount_millimes: number; paid_at: string }[];
+    .prepare("SELECT id, label, amount_millimes, paid_at, cancelled_at FROM payments WHERE student_id = ? ORDER BY paid_at DESC, id DESC")
+    .all(studentId) as { id: number; label: string; amount_millimes: number; paid_at: string; cancelled_at: string | null }[];
+  const payments = new Map(listPayments({ studentId }).map((p) => [p.id, p]));
 
   let chargedMillimes = 0;
   let paidMillimes = 0;
   for (const r of rows) {
+    if (r.cancelled_at) continue;
     if (r.amount_millimes < 0) chargedMillimes -= r.amount_millimes;
     else paidMillimes += r.amount_millimes;
   }
@@ -95,7 +101,14 @@ export function getStudentFinances(studentId: number): StudentFinances {
     charged: chargedMillimes / 1000,
     paid: paidMillimes / 1000,
     remaining: Math.max(0, chargedMillimes - paidMillimes) / 1000,
-    transactions: rows.map((r) => ({ id: String(r.id), label: r.label, date: r.paid_at, amount: r.amount_millimes / 1000 })),
+    credit: Math.max(0, paidMillimes - chargedMillimes) / 1000,
+    transactions: rows.map((r) => ({
+      id: String(r.id),
+      label: r.label,
+      date: r.paid_at,
+      amount: r.amount_millimes / 1000,
+      payment: payments.get(r.id) ?? null,
+    })),
   };
 }
 

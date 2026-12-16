@@ -168,6 +168,20 @@ const MIGRATIONS: { name: string; sql: string }[] = [
         CHECK (assurance_montant_annuel_millimes >= 0);
     `,
   },
+  {
+    name: "payments-mode-receipt-cancellation",
+    // NULL mode / receipt_number = recorded before they existed. A cancelled
+    // payment keeps its row and number; every total ignores it.
+    sql: /* sql */ `
+      ALTER TABLE payments ADD COLUMN mode TEXT CHECK (mode IN ('especes', 'cheque', 'virement', 'carte'));
+      ALTER TABLE payments ADD COLUMN receipt_number TEXT;
+      ALTER TABLE payments ADD COLUMN cancelled_at TEXT;
+      ALTER TABLE payments ADD COLUMN cancelled_by INTEGER REFERENCES users(id);
+      ALTER TABLE payments ADD COLUMN cancel_reason TEXT;
+      CREATE UNIQUE INDEX idx_payments_receipt ON payments(receipt_number) WHERE receipt_number IS NOT NULL;
+      CREATE INDEX idx_payments_student ON payments(student_id, paid_at);
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */

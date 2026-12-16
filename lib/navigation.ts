@@ -9,6 +9,7 @@ export type NavIconName =
   | "steering"
   | "students"
   | "vehicles"
+  | "payments"
   | "appointments"
   | "mail"
   | "library"
@@ -27,6 +28,7 @@ export type NavItem = {
 };
 
 const vehicules: NavItem = { href: "/vehicules", label: "Véhicules", shortLabel: "Véhicules", icon: "vehicles" };
+const paiements: NavItem = { href: "/paiements", label: "Paiements", shortLabel: "Paiements", icon: "payments" };
 const messagerie: NavItem = { href: "/messagerie", label: "Messagerie", shortLabel: "Messages", icon: "mail", soon: true };
 const parametres: NavItem = { href: "/parametres", label: "Paramètres", shortLabel: "Réglages", icon: "settings", footer: true, soon: true };
 
@@ -38,6 +40,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/gerant", label: "Vue d'ensemble", shortLabel: "Accueil", icon: "dashboard" },
     { href: "/agenda", label: "Agenda", shortLabel: "Agenda", icon: "calendar" },
     { href: "/etudiants", label: "Étudiants", shortLabel: "Étudiants", icon: "students" },
+    paiements,
     vehicules,
     messagerie,
     parametres,
@@ -46,6 +49,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/agenda", label: "Agenda", shortLabel: "Agenda", icon: "calendar" },
     { href: "/agenda/nouveau", label: "Nouveau rendez-vous", shortLabel: "Nouveau", icon: "calendar-plus" },
     { href: "/etudiants", label: "Étudiants", shortLabel: "Étudiants", icon: "students" },
+    paiements,
     vehicules,
     messagerie,
     parametres,

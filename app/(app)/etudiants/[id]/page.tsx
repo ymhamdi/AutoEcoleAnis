@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CalendarX2, CircleCheck, IdCard, Pencil, Phone, Wallet } from "lucide-react";
+import { CalendarPlus, CalendarX2, CircleCheck, IdCard, Pencil, Phone } from "lucide-react";
 import { AppointmentItem } from "@/components/appointments/AppointmentItem";
+import { PaymentActions, PaymentModals, QuickPaymentButton } from "@/components/payments/PaymentModals";
 import { ExamPhaseTiles } from "@/components/students/ExamPhases";
-import { CategoryBadge } from "@/components/ui/Badge";
+import { CancelledBadge, CategoryBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Meter } from "@/components/ui/Meter";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EXAM_KIND_BY_PHASE, PHASE_LABELS, phaseOf, PHASES, type Phase } from "@/lib/appointments";
-import { formatLongDate, formatShortDate } from "@/lib/dates";
+import { formatLongDate, formatShortDate, toDateKey } from "@/lib/dates";
 import { getStudentDossier, type StudentFinances } from "@/lib/server/queries/dossier";
 import { instructorTeachesStudent } from "@/lib/server/queries/staff";
 import { requireRole } from "@/lib/server/session";
@@ -125,16 +126,22 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
           )}
         </Card>
 
-        {finances && <FinancesCard finances={finances} />}
+        {finances && (
+          <div className="space-y-3">
+            <PaymentModals students={[{ id: s.id, name: s.name, remaining: finances.remaining }]} today={toDateKey()}>
+              <FinancesCard finances={finances} studentId={s.id} />
+            </PaymentModals>
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-function FinancesCard({ finances: f }: { finances: StudentFinances }) {
+function FinancesCard({ finances: f, studentId }: { finances: StudentFinances; studentId: number }) {
   const paidPercent = f.charged > 0 ? (f.paid / f.charged) * 100 : 0;
   return (
-    <Card title="Finances" index={2} watermark={<Wallet strokeWidth={1.5} />}>
+    <Card title="Finances" index={2} action={<QuickPaymentButton studentId={studentId} />}>
       <dl className="grid grid-cols-3 gap-3">
         <Amount label="Forfait" value={f.charged} />
         <Amount label="Payé" value={f.paid} />
@@ -143,20 +150,33 @@ function FinancesCard({ finances: f }: { finances: StudentFinances }) {
       <div className="mt-4">
         <Meter value={paidPercent} label="Part du forfait payée" />
         <p className="mt-1.5 text-xs text-zinc-500 tabular-nums">{Math.round(Math.min(100, paidPercent))} % payé</p>
+        {f.credit > 0 && <p className="mt-1 text-sm font-semibold text-zinc-200 tabular-nums">Avoir : {formatMoney(f.credit)}</p>}
       </div>
 
       <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">Historique</h3>
       {f.transactions.length > 0 ? (
         <ul className="divide-y divide-white/[0.06]">
           {f.transactions.map((t) => (
-            <li key={t.id} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
-              <span className="min-w-0">
-                <span className="block truncate text-zinc-200">{t.label}</span>
-                <span className="text-xs text-zinc-500 tabular-nums">{formatShortDate(t.date)}</span>
-              </span>
-              <span className={cn("shrink-0 font-semibold tabular-nums", t.amount < 0 ? "text-zinc-400" : "text-emerald-300")}>
-                {formatMoney(t.amount, "DT", { signed: true })}
-              </span>
+            <li key={t.id} className="py-2.5 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-zinc-200">{t.label}</span>
+                <span
+                  className={cn(
+                    "shrink-0 font-semibold tabular-nums",
+                    t.payment?.cancelled ? "text-zinc-500 line-through" : t.amount < 0 ? "text-zinc-400" : "text-emerald-300",
+                  )}
+                >
+                  {formatMoney(t.amount, "DT", { signed: true })}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <span className="text-xs text-zinc-400 tabular-nums">
+                  {formatShortDate(t.date)}
+                  {t.payment?.receiptNumber && ` · reçu ${t.payment.receiptNumber}`}
+                </span>
+                {t.payment && (t.payment.cancelled ? <CancelledBadge /> : <PaymentActions payment={t.payment} />)}
+              </div>
+              {t.payment?.cancelled && <p className="mt-1 text-xs text-zinc-400">Motif : {t.payment.cancelled.reason}</p>}
             </li>
           ))}
         </ul>

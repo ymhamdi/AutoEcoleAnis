@@ -42,7 +42,7 @@ export function getDirectionOverview(now = new Date()) {
   const { revenue } = conn
     .prepare(
       `SELECT COALESCE(SUM(amount_millimes), 0) AS revenue FROM payments
-        WHERE amount_millimes > 0 AND paid_at >= ? AND paid_at < ?`,
+        WHERE amount_millimes > 0 AND cancelled_at IS NULL AND paid_at >= ? AND paid_at < ?`,
     )
     .get(month.start, month.end) as { revenue: number };
 
@@ -51,6 +51,7 @@ export function getDirectionOverview(now = new Date()) {
       .prepare(
         `SELECT u.id, u.first_name, u.last_name, SUM(p.amount_millimes) AS balance
            FROM payments p JOIN users u ON u.id = p.student_id
+          WHERE p.cancelled_at IS NULL
           GROUP BY u.id HAVING balance < 0 ORDER BY balance ASC`,
       )
       .all() as { id: number; first_name: string; last_name: string; balance: number }[]
@@ -164,7 +165,7 @@ export function listStudentsDirectory(options: {
                 WHERE a.student_id = u.id AND a.kind IN ('parc', 'conduite') AND a.status = 'effectue') AS minutes_done,
               (SELECT MIN(a.starts_at) FROM appointments a
                 WHERE a.student_id = u.id AND a.status = 'planifie' AND a.starts_at >= :now) AS next_at,
-              (SELECT COALESCE(SUM(amount_millimes), 0) FROM payments WHERE student_id = u.id) AS balance,
+              (SELECT COALESCE(SUM(amount_millimes), 0) FROM payments WHERE student_id = u.id AND cancelled_at IS NULL) AS balance,
               (SELECT score FROM code_tests WHERE student_id = u.id ORDER BY taken_at DESC LIMIT 1) AS last_score
          FROM users u
          LEFT JOIN student_profiles p ON p.user_id = u.id

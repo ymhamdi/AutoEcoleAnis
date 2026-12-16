@@ -60,6 +60,36 @@
   }
 }
 
+/* Printing a payment receipt: only the receipt, black on white (A4 or thermal roll). */
+@media print {
+  html:has(#receiptModal[open]) {
+    color-scheme: light;
+  }
+  body:has(> #receiptModal[open]) {
+    background: #fff;
+  }
+  body:has(> #receiptModal[open]) > :not(#receiptModal) {
+    display: none;
+  }
+  #receiptModal {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    max-width: 180mm;
+    max-height: none;
+    margin: 0 auto;
+    padding: 4mm; /* keeps the text off the edge when printing without margins */
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+  #receiptModal::backdrop {
+    display: none;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;

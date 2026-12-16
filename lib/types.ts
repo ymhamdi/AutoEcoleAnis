@@ -1,6 +1,7 @@
 // Plain data shapes passed from the server layer to components (DTOs).
 import type { AppointmentKind, AppointmentStatus, ExamResult } from "./appointments";
 import type { LicenseCategory } from "./categories";
+import type { PaymentMode } from "./payments";
 import type { Role } from "./roles";
 
 export type SessionUser = {
@@ -83,6 +84,34 @@ export type DossierTile = {
   label: string;
   detail?: string;
   href?: string;
+};
+
+/** A payment received from a student, with what its receipt shows. Amounts in DT. */
+export type PaymentDTO = {
+  id: number;
+  student: Ref & { cin: string | null; category: LicenseCategory };
+  label: string;
+  amount: number;
+  paidAt: string; // ISO
+  /** null = recorded before payment methods existed. */
+  mode: PaymentMode | null;
+  /** null = recorded before receipts were numbered. */
+  receiptNumber: string | null;
+  recordedBy: string | null;
+  cancelled: { at: string; by: string | null; reason: string } | null;
+  /** Total charged to the student (forfait). */
+  charged: number;
+  /** Total paid up to and including this payment. */
+  paidToDate: number;
+};
+
+export type StudentBalance = Ref & {
+  category: LicenseCategory;
+  charged: number;
+  paid: number;
+  remaining: number;
+  /** Paid beyond what was charged. */
+  credit: number;
 };
 
 export type Transaction = {

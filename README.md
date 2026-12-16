@@ -33,6 +33,13 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 - The menu badge counts the documents expired or to renew.
 - The gérant's "Charges" figure adds up the annual insurance amounts. Payroll and fuel aren't tracked yet.
 
+**Payments** (`/paiements`, gérant and secrétariat)
+
+- Record a payment with its method (espèces, chèque, virement, carte). It gets the next receipt number of the year (`2026-0001`) and a printable receipt (A4 or 80 mm roll).
+- An amount above what the student owes asks for confirmation; the extra is kept as a credit (*Avoir*).
+- A payment recorded by mistake is cancelled with a reason. It stays visible but no longer counts, and its number is never reused.
+- Totals: forfaits, payments received, remaining and charges. The same buttons are in each student's dossier.
+
 **Exams**
 
 Each phase's status is derived from its exam history: *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Échoué* or *Absent*.
@@ -125,8 +132,7 @@ Every page and server action checks the user's role on the server. `proxy.ts` on
 ## Roadmap
 
 - **Fleet:** mileage, fuel type, and a fuel log with automatic L/100 km.
-- **Payments:** record installments (avances) with payment method, printable receipts, and a payments page with totals.
-- **Instructor payroll:** hours per phase from completed sessions, hourly rate (7 or 8 DT), advances, settlement.
+- **Instructor payroll:** hours per phase from completed sessions, hourly rate by session category (7 or 8 DT), advances, monthly settlement.
 - **New student form**, with or without a portal account.
 - **E-learning:** code lessons and a timed multiple-choice mock exam, with score history in the dossier.
 - **Reminders:** SMS or WhatsApp before sessions, exams and visite technique expiry.

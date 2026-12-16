@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CalendarPlus,
   CarFront,
+  HandCoins,
   LayoutDashboard,
   Mail,
   Settings,
@@ -26,6 +27,7 @@ const ICONS: Record<NavIconName, LucideIcon | typeof SteeringWheelIcon> = {
   steering: SteeringWheelIcon,
   students: Users,
   vehicles: CarFront,
+  payments: HandCoins,
   appointments: CalendarCheck,
   mail: Mail,
   library: BookOpen,
@@ -44,6 +46,8 @@ export function SideNav({ items, badges = {} }: { items: NavItem[]; badges?: Nav
   const active = activeHref(items, pathname);
   const mainItems = items.filter((item) => !item.footer);
   const footerItems = items.filter((item) => item.footer);
+  // The tab bar has room for six labels: beyond that, pages not built yet are left out.
+  const tabItems = items.length > 6 ? items.filter((item) => !item.soon) : items;
 
   return (
     <>
@@ -76,8 +80,8 @@ export function SideNav({ items, badges = {} }: { items: NavItem[]; badges?: Nav
         aria-label="Navigation principale"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
-        <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-          {items.map((item) => (
+        <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabItems.length}, minmax(0, 1fr))` }}>
+          {tabItems.map((item) => (
             <li key={item.href}>
               <TabItem item={item} active={active === item.href} badge={badges[item.href]} />
             </li>

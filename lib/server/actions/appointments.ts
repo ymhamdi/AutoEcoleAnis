@@ -47,7 +47,7 @@ export type AppointmentFormState =
       fieldErrors?: Partial<Record<AppointmentField, string>>;
       conflicts?: string[];
       /** Nothing was saved: the vehicle's documents will have expired. Resubmit with confirmExpired = key to go ahead. */
-      warning?: { key: string; title: string; documents: string[] };
+      warning?: { key: string; title: string; details: string[] };
     }
   | undefined;
 
@@ -177,7 +177,7 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
           warning: {
             key,
             title: `${vehicle.name} (${vehicle.plate}) ne sera pas en règle le ${formatShortDate(startsAt)}.`,
-            documents: expired.map(
+            details: expired.map(
               (d) => `${d.label} : ${d.expiration < today ? "a expiré" : "expire"} le ${formatShortDate(d.expiration)}.`,
             ),
           },
