@@ -4,6 +4,7 @@ import { getCompliance, isExpiredOn } from "@/lib/compliance";
 import { toDateKey } from "@/lib/dates";
 import type { Assurance, VehicleDTO } from "@/lib/types";
 import { db } from "../db";
+import { grossPayThisYear } from "./payroll";
 
 type VehicleRow = {
   id: number;
@@ -78,10 +79,10 @@ export function expiredDocumentsOn(vehicle: VehicleDTO, day: string) {
   ].filter((d): d is { label: string; expiration: string } => isExpiredOn(d.expiration, day));
 }
 
-/** Operating expenses known to the app, in DT. Payroll and fuel are not tracked yet, so this is insurance only. */
+/** Operating expenses known to the app, in DT: yearly insurance + gross pay earned since 1 January. Fuel is not tracked yet. */
 export function finTotalCharges(): number {
   const { total } = db()
     .prepare("SELECT COALESCE(SUM(assurance_montant_annuel_millimes), 0) AS total FROM vehicles WHERE active = 1")
     .get() as { total: number };
-  return total / 1000;
+  return total / 1000 + grossPayThisYear();
 }

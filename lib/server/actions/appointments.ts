@@ -9,6 +9,7 @@ import {
   isKind,
   KIND_LABELS,
   KINDS_WITH_INSTRUCTOR,
+  KINDS_WITH_VEHICLE,
   PHASE_LABELS,
   phaseOf,
   type AppointmentKind,
@@ -87,7 +88,8 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
   if (!isKind(kind)) fieldErrors.kind = "Choisissez un type de rendez-vous.";
 
   const needsInstructor = isKind(kind) && KINDS_WITH_INSTRUCTOR.includes(kind);
-  if (!needsInstructor) vehicleId = null;
+  const needsVehicle = isKind(kind) && KINDS_WITH_VEHICLE.includes(kind);
+  if (!needsVehicle) vehicleId = null;
   if (needsInstructor && !instructorId) fieldErrors.instructorId = "Un moniteur est requis pour ce type.";
   else if (instructorId && !userHasRole(instructorId, "instructeur")) fieldErrors.instructorId = "Moniteur introuvable.";
 
@@ -141,10 +143,10 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
   // Check + write in one immediate transaction so concurrent bookings can't double-book.
   const conn = db();
   const outcome = transaction(conn, () => {
-    if (needsInstructor && !vehicleId) {
+    if (needsVehicle && !vehicleId) {
       vehicleId = findFreeVehicle({ category: category!, date, startsAt, endsAt, excludeId: id ?? undefined });
     }
-    const noVehicle = needsInstructor && !vehicleId;
+    const noVehicle = needsVehicle && !vehicleId;
     const found = findConflicts({
       kind: kind as AppointmentKind,
       startsAt,

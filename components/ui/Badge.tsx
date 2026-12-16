@@ -125,13 +125,13 @@ export function ComplianceBadge({ status }: { status: ComplianceStatus }) {
   );
 }
 
-/** A cancelled payment: kept on record, no longer counted. */
-export function CancelledBadge() {
+/** A cancelled payment, advance or settlement: kept on record, no longer counted. */
+export function CancelledBadge({ label = STATUS_LABELS.annule }: { label?: string }) {
   const { icon: Icon, className } = STATUS_STYLES.annule;
   return (
     <span className={cn(base, className)}>
       <Icon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-      {STATUS_LABELS.annule}
+      {label}
     </span>
   );
 }

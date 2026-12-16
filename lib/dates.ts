@@ -73,6 +73,16 @@ export function addDays(dateKey: string, days: number): string {
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
+export function isMonthKey(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** "2026-12" + 1 → "2027-01" */
+export function addMonths(monthKey: string, months: number): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1 + months, 1)).toISOString().slice(0, 7);
+}
+
 /** Whole calendar days from one date key to another (negative when `toKey` is earlier). */
 export function daysBetween(fromKey: string, toKey: string): number {
   const dayNumber = (key: string) => {
@@ -151,6 +161,15 @@ export function formatHours(minutes: number) {
   const hours = Math.round((minutes / 60) * 10) / 10;
   return hours.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 }
+
+const monthLong = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+/** "décembre 2026" (from a month key) */
+export const formatMonth = (monthKey: string) => monthLong.format(keyToNoonUtc(`${monthKey}-01`));
+/** "de décembre 2026", "d'octobre 2026" */
+export const formatOfMonth = (monthKey: string) => {
+  const month = formatMonth(monthKey);
+  return /^[ao]/.test(month) ? `d'${month}` : `de ${month}`;
+};
 
 const monthShort = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" });
 /** "oct." */

@@ -182,6 +182,57 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       CREATE INDEX idx_payments_student ON payments(student_id, paid_at);
     `,
   },
+  {
+    name: "instructor-payroll",
+    // Months are "2026-12", dates local date keys. A settlement keeps its own copy of
+    // the sessions, rates and amounts paid. Nothing is deleted: mistakes are cancelled.
+    sql: /* sql */ `
+      CREATE TABLE instructor_advances (
+        id              INTEGER PRIMARY KEY,
+        instructor_id   INTEGER NOT NULL REFERENCES users(id),
+        amount_millimes INTEGER NOT NULL CHECK (amount_millimes > 0),
+        paid_on         TEXT NOT NULL,
+        recorded_by     INTEGER REFERENCES users(id),
+        created_at      TEXT NOT NULL,
+        settlement_id   INTEGER REFERENCES payroll_settlements(id), -- the one that deducted it
+        cancelled_at    TEXT,
+        cancelled_by    INTEGER REFERENCES users(id),
+        cancel_reason   TEXT
+      );
+      CREATE INDEX idx_instructor_advances ON instructor_advances(instructor_id, paid_on);
+
+      CREATE TABLE payroll_settlements (
+        id                   INTEGER PRIMARY KEY,
+        instructor_id        INTEGER NOT NULL REFERENCES users(id),
+        month                TEXT NOT NULL,
+        gross_millimes       INTEGER NOT NULL CHECK (gross_millimes >= 0),
+        advances_millimes    INTEGER NOT NULL CHECK (advances_millimes >= 0),
+        carried_in_millimes  INTEGER NOT NULL CHECK (carried_in_millimes >= 0),
+        net_millimes         INTEGER NOT NULL CHECK (net_millimes >= 0),
+        carried_out_millimes INTEGER NOT NULL CHECK (carried_out_millimes >= 0),
+        settled_at           TEXT NOT NULL,
+        settled_by           INTEGER REFERENCES users(id),
+        cancelled_at         TEXT,
+        cancelled_by         INTEGER REFERENCES users(id),
+        cancel_reason        TEXT,
+        CHECK (gross_millimes - advances_millimes - carried_in_millimes = net_millimes - carried_out_millimes)
+      );
+      CREATE UNIQUE INDEX idx_payroll_settlement_month ON payroll_settlements(instructor_id, month) WHERE cancelled_at IS NULL;
+
+      CREATE TABLE payroll_lines (
+        id              INTEGER PRIMARY KEY,
+        settlement_id   INTEGER NOT NULL REFERENCES payroll_settlements(id),
+        kind            TEXT NOT NULL CHECK (kind IN ('code', 'parc', 'conduite')),
+        starts_at       TEXT NOT NULL,
+        ends_at         TEXT NOT NULL,
+        category        TEXT NOT NULL CHECK (category IN ${CATEGORY_CHECK}),
+        minutes         INTEGER NOT NULL,
+        rate_millimes   INTEGER NOT NULL,
+        amount_millimes INTEGER NOT NULL
+      );
+      CREATE INDEX idx_payroll_lines_settlement ON payroll_lines(settlement_id);
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */

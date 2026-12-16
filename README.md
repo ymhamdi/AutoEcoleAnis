@@ -22,7 +22,7 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 **Scheduling**
 
 - Session types: code, parc and conduite sessions, plus the code, parc and conduite exams.
-- Double-booking of a student, an instructor or a vehicle is rejected, and the message names the session in the way. The check and the write run in one transaction. Several students can share one Code class (same instructor, same start and end).
+- Double-booking of a student, an instructor or a vehicle is rejected, and the message names the session in the way. The check and the write run in one transaction. Several students can share one Code class (same instructor, same start and end). A Code class needs an instructor, so that its hours are paid.
 - Practical sessions (parc, conduite) use a vehicle of the student's licence category. "Automatique" books the first free one, preferring vehicles whose documents are valid that day. The adapted vehicle (série 247) serves category "B véhicule adapté".
 - If the vehicle's visite technique or assurance will have expired on the day of the session, the app asks for confirmation before saving.
 - An exam can't be booked for a phase already passed, or while another exam of that phase is planned.
@@ -31,7 +31,7 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 
 - Visite technique and assurance of each vehicle, with days remaining and status: *Valide*, *À renouveler* (30 days or less), *Expirée* or *Non renseignée*. A document is still valid on its expiry day.
 - The menu badge counts the documents expired or to renew.
-- The gérant's "Charges" figure adds up the annual insurance amounts. Payroll and fuel aren't tracked yet.
+- The gérant's "Charges" figure adds up the annual insurance amounts and the instructors' gross pay earned since 1 January. Fuel isn't tracked yet.
 
 **Payments** (`/paiements`, gérant and secrétariat)
 
@@ -39,6 +39,14 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 - An amount above what the student owes asks for confirmation; the extra is kept as a credit (*Avoir*).
 - A payment recorded by mistake is cancelled with a reason. It stays visible but no longer counts, and its number is never reused.
 - Totals: forfaits, payments received, remaining and charges. The same buttons are in each student's dossier.
+
+**Instructor payroll** (`/moniteurs`, gérant and secrétariat; each instructor sees their own in `/ma-paie`)
+
+- Hours per phase (Code, Parc, Conduite) from completed sessions. A group Code class counts once; exams aren't paid.
+- Rate per session: 8 DT/h for a category C, CE or D session, 7 DT/h otherwise (Code included).
+- Net = gross pay minus advances, never below 0. Advances above the month's pay carry over to the next one.
+- *Régler la paie* settles one calendar month, oldest first, and keeps a copy of its sessions, rates, advances and net. A settled month never changes: a session completed or an advance given for it afterwards goes into the next settlement.
+- Advances and settlements entered by mistake are cancelled with a reason and stay visible. Only an instructor's latest settlement can be cancelled.
 
 **Exams**
 
@@ -90,7 +98,7 @@ All accounts use the password **`demo1234`**.
 - **SQLite** file at `data/anis.db` (ignored by git). Set `DATABASE_PATH` to use another location.
 - The schema lives in `lib/server/db.ts`. The base schema is version 0. Later changes go in the `MIGRATIONS` array, one entry per version, tracked with `PRAGMA user_version`. They run automatically at startup, so existing databases are upgraded in place.
 - **The array is append-only:** never edit a migration that has already shipped. Add a new one instead.
-- Money is stored in **millimes** (1 DT = 1000) in `payments.amount_millimes`. Negative amounts are charges (the forfait), positive amounts are payments received.
+- Money is stored in **millimes** (1 DT = 1000) (`*_millimes` columns). In `payments`, negative amounts are charges (the forfait) and positive amounts are payments received.
 - Timestamps are stored as UTC ISO strings. Date keys (`YYYY-MM-DD`) and times (`HH:MM`) in the code are school-local. See `lib/dates.ts`.
 
 ## Project structure
@@ -103,6 +111,9 @@ app/
     agenda/                   agenda, new appointment, edit appointment
     planning/                 instructor planning
     etudiants/                students list, dossier, dossier edit
+    moniteurs/, ma-paie/      instructor payroll, and each instructor's own pay
+    paiements/                payments and receipts
+    vehicules/                vehicles, visite technique, assurance
     etudiant/                 student dashboard and appointments
 components/
   appointments/               appointment item, booking form, completion form
@@ -132,7 +143,6 @@ Every page and server action checks the user's role on the server. `proxy.ts` on
 ## Roadmap
 
 - **Fleet:** mileage, fuel type, and a fuel log with automatic L/100 km.
-- **Instructor payroll:** hours per phase from completed sessions, hourly rate by session category (7 or 8 DT), advances, monthly settlement.
 - **New student form**, with or without a portal account.
 - **E-learning:** code lessons and a timed multiple-choice mock exam, with score history in the dossier.
 - **Reminders:** SMS or WhatsApp before sessions, exams and visite technique expiry.

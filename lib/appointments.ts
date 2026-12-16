@@ -58,8 +58,10 @@ export const EXAM_KIND_BY_PHASE: Record<Phase, AppointmentKind> = {
 export const phaseOf = (kind: AppointmentKind): Phase => KIND_PHASE[kind];
 export const isExamKind = (kind: AppointmentKind) => kind.startsWith("examen_");
 
-/** Kinds that need an instructor and a vehicle (practical training and exams). */
-export const KINDS_WITH_INSTRUCTOR: readonly AppointmentKind[] = ["parc", "conduite", "examen_parc", "examen_conduite"];
+/** Kinds that need a vehicle (practical training and exams). */
+export const KINDS_WITH_VEHICLE: readonly AppointmentKind[] = ["parc", "conduite", "examen_parc", "examen_conduite"];
+/** Kinds that need an instructor: every paid session, and the practical exams. */
+export const KINDS_WITH_INSTRUCTOR: readonly AppointmentKind[] = ["code", ...KINDS_WITH_VEHICLE];
 
 export const DURATION_OPTIONS = [30, 60, 90, 120, 150, 180] as const;
 

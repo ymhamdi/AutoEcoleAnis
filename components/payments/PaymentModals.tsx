@@ -2,12 +2,13 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Ban, CircleAlert, CircleCheck, HandCoins, LoaderCircle, Printer, ReceiptText } from "lucide-react";
+import { Ban, CircleCheck, HandCoins, LoaderCircle, Printer, ReceiptText } from "lucide-react";
 import { controlClasses, Field, fieldAria, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/Modal";
+import { FormError, iconButton, primaryButton, ReasonForm, rowButton, secondaryButton } from "@/components/ui/modal-form";
 import { WarningDialog } from "@/components/ui/WarningDialog";
 import { PAYMENT_MODE_LABELS, PAYMENT_MODES } from "@/lib/payments";
-import { cancelPayment, savePayment, type CancelPaymentState, type PaymentFormState } from "@/lib/server/actions/payments";
+import { cancelPayment, savePayment, type PaymentFormState } from "@/lib/server/actions/payments";
 import type { PaymentDTO, StudentBalance } from "@/lib/types";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn, formatMoney } from "@/lib/utils";
@@ -118,8 +119,13 @@ export function PaymentModals({ students, today, children }: PaymentModalsProps)
           onClose={close}
         >
           {(closeModal) => (
-            <CancelPaymentForm
-              payment={modal.payment}
+            <ReasonForm
+              action={cancelPayment}
+              id={modal.payment.id}
+              hint="Le paiement reste visible avec ce motif, mais ne compte plus dans le solde."
+              placeholder="Erreur de montant, mauvais étudiant…"
+              keepLabel="Garder le paiement"
+              submitLabel="Annuler le paiement"
               onCancel={closeModal}
               onSaved={() => {
                 setNotice(`Paiement annulé : ${modal.payment.student.name}, ${formatMoney(modal.payment.amount)}.`);
@@ -132,11 +138,6 @@ export function PaymentModals({ students, today, children }: PaymentModalsProps)
     </PaymentModalsContext>
   );
 }
-
-const primaryButton =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-bold text-white transition-all duration-200 hover:bg-brand-hover active:scale-[0.98] active:bg-brand-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-60";
-const secondaryButton =
-  "inline-flex h-11 items-center justify-center rounded-xl border border-white/10 px-5 text-sm font-semibold text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 type QuickPaymentFormProps = {
   students: PaymentModalsProps["students"];
@@ -226,59 +227,6 @@ function QuickPaymentForm({ students, studentId, today, onSaved, onCancel }: Qui
   );
 }
 
-type CancelPaymentFormProps = { payment: PaymentDTO; onSaved: () => void; onCancel: () => void };
-
-function CancelPaymentForm({ payment, onSaved, onCancel }: CancelPaymentFormProps) {
-  const [state, onSubmit, pending] = useFormAction<CancelPaymentState>(cancelPayment, undefined);
-  const hint = "Le paiement reste visible avec ce motif, mais ne compte plus dans le solde.";
-
-  useEffect(() => {
-    if (state?.ok) onSaved();
-    // Only a new action result may close the modal.
-  }, [state]);
-
-  return (
-    <form method="post" onSubmit={onSubmit} noValidate className="space-y-5">
-      <input type="hidden" name="id" value={payment.id} />
-      <Field id="reason" label="Motif" error={state?.error} hint={hint}>
-        <input
-          type="text"
-          name="reason"
-          maxLength={200}
-          autoComplete="off"
-          placeholder="Erreur de montant, mauvais étudiant…"
-          required
-          className={controlClasses}
-          {...fieldAria("reason", state?.error, hint)}
-        />
-      </Field>
-      <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:justify-end">
-        <button type="button" onClick={onCancel} className={secondaryButton}>
-          Garder le paiement
-        </button>
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-400/25 bg-red-500/10 px-5 text-sm font-bold text-red-200 transition-colors hover:border-red-400/50 hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-60"
-        >
-          {pending && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
-          Annuler le paiement
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function FormError({ message }: { message?: string }) {
-  if (!message) return null;
-  return (
-    <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-200">
-      <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-red-300" />
-      {message}
-    </p>
-  );
-}
-
 // --- Buttons for server-rendered lists ----------------------------------------
 
 /** Opens the payment form, for one student or with the student left to choose. */
@@ -288,11 +236,7 @@ export function QuickPaymentButton({ studentId, name, primary }: { studentId?: n
     <button
       type="button"
       onClick={() => openQuickPaymentModal(studentId)}
-      className={
-        primary
-          ? primaryButton
-          : "inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-sm font-bold text-zinc-100 transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      }
+      className={primary ? primaryButton : rowButton}
     >
       <HandCoins aria-hidden="true" className="size-4" />
       {primary ? "Enregistrer un paiement" : "Encaisser"}
@@ -300,9 +244,6 @@ export function QuickPaymentButton({ studentId, name, primary }: { studentId?: n
     </button>
   );
 }
-
-const iconButton =
-  "inline-grid size-9 shrink-0 place-items-center rounded-xl border border-white/10 text-zinc-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 /** Receipt + cancel buttons of a recorded payment. Nothing for a cancelled one. */
 export function PaymentActions({ payment }: { payment: PaymentDTO }) {

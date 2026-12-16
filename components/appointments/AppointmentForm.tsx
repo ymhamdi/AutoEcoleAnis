@@ -11,6 +11,7 @@ import {
   DURATION_OPTIONS,
   KIND_LABELS,
   KINDS_WITH_INSTRUCTOR,
+  KINDS_WITH_VEHICLE,
   LOCATIONS,
   type AppointmentKind,
 } from "@/lib/appointments";
@@ -64,13 +65,14 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
   const [vehicleId, setVehicleId] = useState(initial.vehicleId != null ? String(initial.vehicleId) : "");
   const [location, setLocation] = useState(initial.location);
   const needsInstructor = KINDS_WITH_INSTRUCTOR.includes(kind);
+  const needsVehicle = KINDS_WITH_VEHICLE.includes(kind);
   const errors = state?.fieldErrors ?? {};
   const editing = initial.id != null;
 
   // Practical sessions use a vehicle of the student's category.
   const category = students.find((s) => String(s.id) === studentId)?.category;
   const fittingVehicles = category ? vehicles.filter((v) => v.category === category) : vehicles;
-  const vehicleHint = !needsInstructor
+  const vehicleHint = !needsVehicle
     ? "Pas de véhicule pour ce type de rendez-vous."
     : !category
       ? "Choisissez d'abord un étudiant."
@@ -200,12 +202,12 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
         <Field id="vehicleId" label="Véhicule" error={errors.vehicleId} hint={vehicleHint}>
           <Select
             name="vehicleId"
-            value={needsInstructor ? vehicleId : ""}
+            value={needsVehicle ? vehicleId : ""}
             onChange={(e) => setVehicleId(e.target.value)}
-            disabled={!needsInstructor}
+            disabled={!needsVehicle}
             {...fieldAria("vehicleId", errors.vehicleId, vehicleHint)}
           >
-            <option value="">{needsInstructor ? "Automatique (premier véhicule libre)" : "Aucun"}</option>
+            <option value="">{needsVehicle ? "Automatique (premier véhicule libre)" : "Aucun"}</option>
             {fittingVehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
