@@ -6,6 +6,7 @@ import { examProgress, type ExamProgress } from "@/lib/exams";
 import type { AppointmentDTO, PaymentDTO, Transaction } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
+import { loginEmail } from "../password";
 import { listAppointments, listExamAttempts } from "./appointments";
 import { listPayments } from "./payments";
 
@@ -14,7 +15,8 @@ export type StudentIdentity = {
   firstName: string;
   lastName: string;
   name: string;
-  email: string;
+  /** Null without a login. */
+  email: string | null;
   phone: string | null;
   cin: string | null;
   category: LicenseCategory;
@@ -32,8 +34,8 @@ export type StudentFinances = {
   remaining: number;
   /** Paid beyond what was charged. */
   credit: number;
-  /** Charges and payments; `payment` is set on payments (cancelled ones included). */
-  transactions: (Transaction & { payment: PaymentDTO | null })[];
+  /** Charges and payments, cancelled ones included; `payment` is set on payments. */
+  transactions: (Transaction & { payment: PaymentDTO | null; cancelled: { reason: string } | null })[];
 };
 
 export type StudentDossier = {
@@ -74,7 +76,7 @@ export function getStudentIdentity(studentId: number): StudentIdentity | null {
     firstName: row.first_name,
     lastName: row.last_name,
     name: fullName(row.first_name, row.last_name),
-    email: row.email,
+    email: loginEmail(row.email),
     phone: row.phone,
     cin: row.cin,
     category: row.license ?? "B",
@@ -86,8 +88,15 @@ export function getStudentIdentity(studentId: number): StudentIdentity | null {
 
 export function getStudentFinances(studentId: number): StudentFinances {
   const rows = db()
-    .prepare("SELECT id, label, amount_millimes, paid_at, cancelled_at FROM payments WHERE student_id = ? ORDER BY paid_at DESC, id DESC")
-    .all(studentId) as { id: number; label: string; amount_millimes: number; paid_at: string; cancelled_at: string | null }[];
+    .prepare("SELECT id, label, amount_millimes, paid_at, cancelled_at, cancel_reason FROM payments WHERE student_id = ? ORDER BY paid_at DESC, id DESC")
+    .all(studentId) as {
+    id: number;
+    label: string;
+    amount_millimes: number;
+    paid_at: string;
+    cancelled_at: string | null;
+    cancel_reason: string | null;
+  }[];
   const payments = new Map(listPayments({ studentId }).map((p) => [p.id, p]));
 
   let chargedMillimes = 0;
@@ -108,6 +117,7 @@ export function getStudentFinances(studentId: number): StudentFinances {
       date: r.paid_at,
       amount: r.amount_millimes / 1000,
       payment: payments.get(r.id) ?? null,
+      cancelled: r.cancelled_at ? { reason: r.cancel_reason ?? "" } : null,
     })),
   };
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, scrypt, scryptSync, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { randomBytes, randomInt, randomUUID, scrypt, scryptSync, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
 // Format: scrypt$N$r$p$saltB64$keyB64
 const PARAMS = { N: 16384, r: 8, p: 1 } as const;
@@ -38,6 +38,23 @@ export async function verifyPassword(password: string, stored: string) {
   );
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+// No 0/o, 1/l or i: the password is read from a screen and typed by hand.
+const READABLE = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/** "k7mfq-x3hdp": a password for the office to hand over. */
+export function generatePassword() {
+  const part = () => Array.from({ length: 5 }, () => READABLE[randomInt(READABLE.length)]).join("");
+  return `${part()}-${part()}`;
+}
+
+// Every user row needs an e-mail and a hash. A student without a login gets an
+// address that can't exist (.invalid is reserved) and a hash no password matches.
+const NO_LOGIN_DOMAIN = "@sans-acces.invalid";
+export const NO_LOGIN_HASH = "none";
+export const noLoginEmail = () => `${randomUUID()}${NO_LOGIN_DOMAIN}`;
+/** The e-mail a user signs in with, null without a login. */
+export const loginEmail = (email: string) => (email.endsWith(NO_LOGIN_DOMAIN) ? null : email);
 
 // Compared against when the e-mail is unknown, so response time doesn't reveal which accounts exist.
 let dummyHash: string | undefined;

@@ -114,3 +114,63 @@ export async function cancelPayment(_prev: CancelPaymentState, formData: FormDat
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+export type ForfaitFormState =
+  | {
+      ok?: boolean;
+      error?: string;
+      fieldErrors?: Partial<Record<"forfait" | "reason", string>>;
+      /** Nothing was saved: the student has paid more than the new forfait. Resubmit with confirmCredit = key. */
+      warning?: { key: string; title: string; details: string[] };
+    }
+  | undefined;
+
+/** Replaces a forfait: the old one is cancelled with the reason and stays on record. */
+export async function updateForfait(_prev: ForfaitFormState, formData: FormData): Promise<ForfaitFormState> {
+  const user = await requireRole("secretariat", "direction");
+  const id = Number(formData.get("id"));
+  const amount = parseDinars(text(formData.get("forfait")));
+  const reason = text(formData.get("reason"));
+
+  const fieldErrors: Partial<Record<"forfait" | "reason", string>> = {};
+  if (amount === null) fieldErrors.forfait = "Montant en DT, par exemple 850 ou 850,500.";
+  else if (amount === 0) fieldErrors.forfait = "Le forfait doit être supérieur à 0.";
+  if (!reason) fieldErrors.reason = "Indiquez le motif du changement.";
+  else if (reason.length > 200) fieldErrors.reason = "Le motif est limité à 200 caractères.";
+  if (!amount || Object.keys(fieldErrors).length > 0) return { error: "Vérifiez les champs indiqués.", fieldErrors };
+
+  const conn = db();
+  const outcome = transaction(conn, (): ForfaitFormState => {
+    const old = conn
+      .prepare("SELECT student_id, label, amount_millimes, paid_at FROM payments WHERE id = ? AND amount_millimes < 0 AND cancelled_at IS NULL")
+      .get(id) as { student_id: number; label: string; amount_millimes: number; paid_at: string } | undefined;
+    if (!old) return { error: "Ce forfait a été modifié entre-temps. Fermez cette fenêtre et vérifiez-le." };
+    if (amount === -old.amount_millimes) return { error: "Vérifiez les champs indiqués.", fieldErrors: { forfait: "C'est déjà le montant du forfait." } };
+
+    const { balance } = conn
+      .prepare("SELECT COALESCE(SUM(amount_millimes), 0) AS balance FROM payments WHERE student_id = ? AND cancelled_at IS NULL")
+      .get(old.student_id) as { balance: number };
+    const credit = balance - old.amount_millimes - amount;
+    const key = [id, amount, credit].join("|");
+    if (credit > 0 && formData.get("confirmCredit") !== key) {
+      return {
+        warning: {
+          key,
+          title: "L'étudiant a déjà payé plus que ce nouveau forfait.",
+          details: [`Nouveau forfait : ${formatMoney(amount / 1000)}`, `Avoir après ce changement : ${formatMoney(credit / 1000)}`],
+        },
+      };
+    }
+
+    conn
+      .prepare("UPDATE payments SET cancelled_at = ?, cancelled_by = ?, cancel_reason = ? WHERE id = ?")
+      .run(nowIso(), user.id, reason, id);
+    conn
+      .prepare("INSERT INTO payments (student_id, label, amount_millimes, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?)")
+      .run(old.student_id, old.label, -amount, old.paid_at, user.id);
+    return { ok: true };
+  });
+
+  if (outcome?.ok) revalidatePath("/", "layout");
+  return outcome;
+}

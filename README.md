@@ -59,6 +59,8 @@ Each phase's status is derived from its exam history: *En attente*, *Programmé*
 - Sessions filtered by phase, showing the instructor.
 - Finances: forfait, paid, remaining, history.
 - Staff can edit the name, phone, CIN and category.
+- **New student** (`/etudiants/nouveau`, gérant and secrétariat): identity, category, registration date and forfait, typed for each student. With an e-mail, the app creates a login and shows its generated password once. Without one, the student has no login.
+- The forfait can be changed with a reason. The old one stays in the history, marked cancelled.
 
 **Licence categories**: B, B véhicule adapté, C (poids lourd), CE (semi-remorque), D (bus).
 
@@ -110,7 +112,7 @@ app/
     gerant/                   gérant overview
     agenda/                   agenda, new appointment, edit appointment
     planning/                 instructor planning
-    etudiants/                students list, dossier, dossier edit
+    etudiants/                students list, new student, dossier, dossier edit
     moniteurs/, ma-paie/      instructor payroll, and each instructor's own pay
     paiements/                payments and receipts
     vehicules/                vehicles, visite technique, assurance
@@ -143,7 +145,6 @@ Every page and server action checks the user's role on the server. `proxy.ts` on
 ## Roadmap
 
 - **Fleet:** mileage, fuel type, and a fuel log with automatic L/100 km.
-- **New student form**, with or without a portal account.
 - **E-learning:** code lessons and a timed multiple-choice mock exam, with score history in the dossier.
 - **Reminders:** SMS or WhatsApp before sessions, exams and visite technique expiry.
 

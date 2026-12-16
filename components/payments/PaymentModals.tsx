@@ -2,27 +2,32 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Ban, CircleCheck, HandCoins, LoaderCircle, Printer, ReceiptText } from "lucide-react";
+import { Ban, CircleCheck, HandCoins, LoaderCircle, Pencil, Printer, ReceiptText } from "lucide-react";
 import { controlClasses, Field, fieldAria, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/Modal";
 import { FormError, iconButton, primaryButton, ReasonForm, rowButton, secondaryButton } from "@/components/ui/modal-form";
 import { WarningDialog } from "@/components/ui/WarningDialog";
 import { PAYMENT_MODE_LABELS, PAYMENT_MODES } from "@/lib/payments";
-import { cancelPayment, savePayment, type PaymentFormState } from "@/lib/server/actions/payments";
+import { cancelPayment, savePayment, updateForfait, type ForfaitFormState, type PaymentFormState } from "@/lib/server/actions/payments";
 import type { PaymentDTO, StudentBalance } from "@/lib/types";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn, formatMoney } from "@/lib/utils";
 import { Receipt } from "./Receipt";
 
+/** A forfait on a student's account, as a positive amount in DT. */
+type Charge = { id: number; label: string; amount: number };
+
 type OpenModal =
   | { type: "payment"; studentId: number | null }
   | { type: "receipt"; payment: PaymentDTO; justSaved: boolean }
-  | { type: "cancel"; payment: PaymentDTO };
+  | { type: "cancel"; payment: PaymentDTO }
+  | { type: "forfait"; charge: Charge };
 
 type PaymentModalsApi = {
   openQuickPaymentModal: (studentId?: number) => void;
   openReceiptModal: (payment: PaymentDTO) => void;
   openCancelPaymentModal: (payment: PaymentDTO) => void;
+  openForfaitModal: (charge: Charge) => void;
 };
 
 const PaymentModalsContext = createContext<PaymentModalsApi | null>(null);
@@ -51,6 +56,7 @@ export function PaymentModals({ students, today, children }: PaymentModalsProps)
     openQuickPaymentModal: (studentId) => setModal({ type: "payment", studentId: studentId ?? null }),
     openReceiptModal: (payment) => setModal({ type: "receipt", payment, justSaved: false }),
     openCancelPaymentModal: (payment) => setModal({ type: "cancel", payment }),
+    openForfaitModal: (charge) => setModal({ type: "forfait", charge }),
   };
 
   return (
@@ -129,6 +135,26 @@ export function PaymentModals({ students, today, children }: PaymentModalsProps)
               onCancel={closeModal}
               onSaved={() => {
                 setNotice(`Paiement annulé : ${modal.payment.student.name}, ${formatMoney(modal.payment.amount)}.`);
+                closeModal();
+              }}
+            />
+          )}
+        </Modal>
+      )}
+
+      {modal?.type === "forfait" && (
+        <Modal
+          id="forfaitModal"
+          title="Modifier le forfait"
+          subtitle={`${modal.charge.label} · ${formatMoney(modal.charge.amount)}`}
+          onClose={close}
+        >
+          {(closeModal) => (
+            <ForfaitForm
+              charge={modal.charge}
+              onCancel={closeModal}
+              onSaved={() => {
+                setNotice("Forfait modifié.");
                 closeModal();
               }}
             />
@@ -227,6 +253,59 @@ function QuickPaymentForm({ students, studentId, today, onSaved, onCancel }: Qui
   );
 }
 
+type ForfaitFormProps = { charge: Charge; onSaved: () => void; onCancel: () => void };
+
+function ForfaitForm({ charge, onSaved, onCancel }: ForfaitFormProps) {
+  const [state, onSubmit, pending] = useFormAction<ForfaitFormState>(updateForfait, undefined);
+  const errors = state?.fieldErrors ?? {};
+  const hint = "L'ancien forfait reste visible avec ce motif, mais ne compte plus dans le solde.";
+
+  useEffect(() => {
+    if (state?.ok) onSaved();
+    // Only a new action result may close the modal.
+  }, [state]);
+
+  return (
+    <form method="post" onSubmit={onSubmit} noValidate className="space-y-5">
+      <FormError message={state?.error} />
+      <input type="hidden" name="id" value={charge.id} />
+      <Field id="forfait" label="Nouveau forfait (DT)" error={errors.forfait}>
+        <input
+          type="text"
+          inputMode="decimal"
+          name="forfait"
+          autoComplete="off"
+          required
+          className={cn(controlClasses, "tabular-nums")}
+          {...fieldAria("forfait", errors.forfait)}
+        />
+      </Field>
+      <Field id="reason" label="Motif" error={errors.reason} hint={hint}>
+        <input
+          type="text"
+          name="reason"
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Erreur de saisie, remise accordée…"
+          required
+          className={controlClasses}
+          {...fieldAria("reason", errors.reason, hint)}
+        />
+      </Field>
+      <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCancel} className={secondaryButton}>
+          Annuler
+        </button>
+        <button type="submit" disabled={pending} className={primaryButton}>
+          {pending && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+          Enregistrer
+        </button>
+      </div>
+      <WarningDialog id="forfaitCredit" state={state} confirmName="confirmCredit" pending={pending} />
+    </form>
+  );
+}
+
 // --- Buttons for server-rendered lists ----------------------------------------
 
 /** Opens the payment form, for one student or with the student left to choose. */
@@ -241,6 +320,22 @@ export function QuickPaymentButton({ studentId, name, primary }: { studentId?: n
       <HandCoins aria-hidden="true" className="size-4" />
       {primary ? "Enregistrer un paiement" : "Encaisser"}
       {name && <span className="sr-only"> un paiement de {name}</span>}
+    </button>
+  );
+}
+
+/** Changes the price agreed with the student. */
+export function ForfaitButton({ charge }: { charge: Charge }) {
+  const { openForfaitModal } = usePaymentModals();
+  return (
+    <button
+      type="button"
+      onClick={() => openForfaitModal(charge)}
+      aria-label={`Modifier le forfait : ${charge.label}, ${formatMoney(charge.amount)}`}
+      title="Modifier le forfait"
+      className={cn(iconButton, "hover:border-brand/40 hover:bg-brand/10 hover:text-brand")}
+    >
+      <Pencil aria-hidden="true" className="size-4" />
     </button>
   );
 }

@@ -5,6 +5,7 @@ import { examProgress, type ExamProgress } from "@/lib/exams";
 import type { AppointmentDTO } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
+import { loginEmail } from "../password";
 import { listAppointments, listExamAttempts } from "./appointments";
 
 // --- Direction ---------------------------------------------------------------
@@ -125,7 +126,8 @@ export function getDirectionOverview(now = new Date()) {
 export type StudentRow = {
   id: number;
   name: string;
-  email: string;
+  /** Null without a login. */
+  email: string | null;
   phone: string | null;
   cin: string | null;
   category: LicenseCategory;
@@ -197,7 +199,7 @@ export function listStudentsDirectory(options: {
     .map((r) => ({
       id: r.id,
       name: fullName(r.first_name, r.last_name),
-      email: r.email,
+      email: loginEmail(r.email),
       phone: r.phone,
       cin: r.cin,
       category: r.category,
@@ -212,7 +214,7 @@ export function listStudentsDirectory(options: {
     .filter((s) => {
       if (!needle) return true;
       // Phone numbers and CINs match with or without spaces.
-      const haystack = normalize(`${s.name} ${s.email} ${s.phone ?? ""} ${s.cin ?? ""} ${CATEGORY_LABELS[s.category]}`);
+      const haystack = normalize(`${s.name} ${s.email ?? ""} ${s.phone ?? ""} ${s.cin ?? ""} ${CATEGORY_LABELS[s.category]}`);
       return haystack.includes(needle) || haystack.replace(/\s/g, "").includes(needle.replace(/\s/g, ""));
     });
 }

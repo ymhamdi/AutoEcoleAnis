@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { CATEGORY_LABELS, isCategory } from "@/lib/categories";
-import { db, transaction } from "../db";
+import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, isCategory } from "@/lib/categories";
+import { isDateKey, toDateKey, zonedTimeToUtc } from "@/lib/dates";
+import { fullName, parseDinars } from "@/lib/utils";
+import { db, nowIso, transaction } from "../db";
+import { generatePassword, hashPassword, NO_LOGIN_HASH, noLoginEmail } from "../password";
 import { getStudentIdentity } from "../queries/dossier";
 import { requireRole } from "../session";
 
@@ -18,14 +21,8 @@ export type StudentFormState =
 
 const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 
-/** Secretariat / gérant edit a student's identity and licence category. */
-export async function updateStudentDossier(_prev: StudentFormState, formData: FormData): Promise<StudentFormState> {
-  await requireRole("secretariat", "direction");
-
-  const id = Number(formData.get("id"));
-  const student = Number.isInteger(id) && id > 0 ? getStudentIdentity(id) : null;
-  if (!student) return { error: "Cet élève n'existe plus." };
-
+/** Identity fields shared by the new student and edit forms. `id`: the student being edited. */
+function readIdentity(formData: FormData, id: number | null) {
   const firstName = text(formData.get("firstName"));
   const lastName = text(formData.get("lastName"));
   const phoneDigits = text(formData.get("phone")).replace(/\s/g, "");
@@ -43,9 +40,88 @@ export async function updateStudentDossier(_prev: StudentFormState, formData: Fo
   if (!isCategory(category)) fieldErrors.category = "Choisissez une catégorie.";
 
   if (!fieldErrors.cin && cin) {
-    const taken = db().prepare("SELECT user_id FROM student_profiles WHERE cin = ? AND user_id != ?").get(cin, id);
+    const taken = db().prepare("SELECT user_id FROM student_profiles WHERE cin = ? AND user_id IS NOT ?").get(cin, id);
     if (taken) fieldErrors.cin = "Ce numéro de CIN est déjà utilisé par un autre élève.";
   }
+
+  return { firstName, lastName, phone, cin, category, fieldErrors };
+}
+
+export type NewStudentField = StudentField | "registeredAt" | "forfait" | "email";
+
+export type NewStudentState =
+  | {
+      error?: string;
+      fieldErrors?: Partial<Record<NewStudentField, string>>;
+      /** Registered with a login: the password is only ever shown here, the database keeps its hash. */
+      created?: { id: number; name: string; email: string; password: string };
+    }
+  | undefined;
+
+/** Registers a student with their forfait, and a login when an e-mail is given. */
+export async function createStudent(_prev: NewStudentState, formData: FormData): Promise<NewStudentState> {
+  const user = await requireRole("secretariat", "direction");
+
+  const email = text(formData.get("email")).toLowerCase();
+  // Hashed first: everything below runs without a pause, so the checks still hold when saving.
+  const password = email ? generatePassword() : null;
+  const passwordHash = password ? await hashPassword(password) : NO_LOGIN_HASH;
+
+  const identity = readIdentity(formData, null);
+  const { firstName, lastName, phone, cin, category } = identity;
+  const fieldErrors: Partial<Record<NewStudentField, string>> = identity.fieldErrors;
+  const forfait = parseDinars(text(formData.get("forfait")));
+  const date = text(formData.get("registeredAt"));
+  const today = toDateKey();
+
+  if (!lastName) fieldErrors.lastName = "Le nom est obligatoire.";
+  if (forfait === null) fieldErrors.forfait = "Montant en DT, par exemple 850 ou 850,500.";
+  else if (forfait === 0) fieldErrors.forfait = "Le forfait doit être supérieur à 0.";
+  if (!isDateKey(date)) fieldErrors.registeredAt = "Date invalide.";
+  else if (date > today) fieldErrors.registeredAt = "Cette date est dans le futur.";
+  else if (date < "2000-01-01") fieldErrors.registeredAt = "Vérifiez l'année.";
+  if (email) {
+    if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fieldErrors.email = "Adresse e-mail invalide.";
+    else if (db().prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
+      fieldErrors.email = "Cette adresse est déjà utilisée par un autre compte.";
+    }
+  }
+  if (!forfait || !isCategory(category) || Object.keys(fieldErrors).length > 0) {
+    return { error: "Vérifiez les champs indiqués.", fieldErrors };
+  }
+
+  const registeredAt = date === today ? nowIso() : zonedTimeToUtc(date, "12:00").toISOString();
+  const conn = db();
+  const id = transaction(conn, () => {
+    const studentId = Number(
+      conn
+        .prepare("INSERT INTO users (email, password_hash, role, first_name, last_name, phone) VALUES (?, ?, 'eleve', ?, ?, ?)")
+        .run(email || noLoginEmail(), passwordHash, firstName, lastName, phone || null).lastInsertRowid,
+    );
+    conn
+      .prepare("INSERT INTO student_profiles (user_id, license, cin, registered_at) VALUES (?, ?, ?, ?)")
+      .run(studentId, category, cin || null, registeredAt);
+    // The ledger holds charges as negative amounts.
+    conn
+      .prepare("INSERT INTO payments (student_id, label, amount_millimes, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?)")
+      .run(studentId, `Forfait permis ${CATEGORY_SHORT_LABELS[category]}`, -forfait, registeredAt, user.id);
+    return studentId;
+  });
+
+  revalidatePath("/", "layout");
+  if (password) return { created: { id, name: fullName(firstName, lastName), email, password } };
+  redirect(`/etudiants/${id}?ok=cree`);
+}
+
+/** Secretariat / gérant edit a student's identity and licence category. */
+export async function updateStudentDossier(_prev: StudentFormState, formData: FormData): Promise<StudentFormState> {
+  await requireRole("secretariat", "direction");
+
+  const id = Number(formData.get("id"));
+  const student = Number.isInteger(id) && id > 0 ? getStudentIdentity(id) : null;
+  if (!student) return { error: "Cet élève n'existe plus." };
+
+  const { firstName, lastName, phone, cin, category, fieldErrors } = readIdentity(formData, id);
 
   // Planned practical sessions are booked on vehicles of the current category.
   if (!fieldErrors.category && category !== student.category) {

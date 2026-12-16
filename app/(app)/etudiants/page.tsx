@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarPlus, IdCard, Phone, Search, UserRoundSearch } from "lucide-react";
+import { CalendarPlus, IdCard, Phone, Search, UserPlus, UserRoundSearch } from "lucide-react";
 import { ExamPills } from "@/components/students/ExamPhases";
 import { Avatar } from "@/components/ui/Avatar";
 import { CategoryBadge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { controlClasses } from "@/components/ui/form";
@@ -42,6 +43,14 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
           isInstructor
             ? "Les étudiants avec qui vous avez ou aurez une leçon."
             : "Examens, progression, prochain rendez-vous et solde de chaque étudiant. Ouvrez un nom pour voir son dossier."
+        }
+        actions={
+          canPlan && (
+            <Button href="/etudiants/nouveau">
+              <UserPlus aria-hidden="true" className="size-4" />
+              Nouvel étudiant
+            </Button>
+          )
         }
       />
 

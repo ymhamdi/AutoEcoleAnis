@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CalendarX2, CircleCheck, IdCard, Pencil, Phone } from "lucide-react";
+import { CalendarPlus, CalendarX2, CircleCheck, IdCard, KeyRound, Pencil, Phone } from "lucide-react";
 import { AppointmentItem } from "@/components/appointments/AppointmentItem";
-import { PaymentActions, PaymentModals, QuickPaymentButton } from "@/components/payments/PaymentModals";
+import { ForfaitButton, PaymentActions, PaymentModals, QuickPaymentButton } from "@/components/payments/PaymentModals";
 import { ExamPhaseTiles } from "@/components/students/ExamPhases";
 import { CancelledBadge, CategoryBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -66,6 +66,13 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
               </a>
             )}
             {s.registeredAt && <span>Inscrit le {formatLongDate(s.registeredAt)}</span>}
+            {canEdit && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <KeyRound aria-hidden="true" className="size-4 shrink-0 text-zinc-500" />
+                <span className="sr-only">Accès à l&apos;espace étudiant : </span>
+                <span className="break-all">{s.email ?? "Pas d'accès en ligne"}</span>
+              </span>
+            )}
           </span>
         }
         actions={
@@ -84,13 +91,13 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
         }
       />
 
-      {query.ok === "modifie" && (
+      {(query.ok === "modifie" || query.ok === "cree") && (
         <div
           role="status"
           className="flex animate-fade-up items-center gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200 motion-reduce:animate-none"
         >
           <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-          Dossier mis à jour.
+          {query.ok === "cree" ? "Étudiant enregistré." : "Dossier mis à jour."}
         </div>
       )}
 
@@ -163,7 +170,7 @@ function FinancesCard({ finances: f, studentId }: { finances: StudentFinances; s
                 <span
                   className={cn(
                     "shrink-0 font-semibold tabular-nums",
-                    t.payment?.cancelled ? "text-zinc-500 line-through" : t.amount < 0 ? "text-zinc-400" : "text-emerald-300",
+                    t.cancelled ? "text-zinc-500 line-through" : t.amount < 0 ? "text-zinc-400" : "text-emerald-300",
                   )}
                 >
                   {formatMoney(t.amount, "DT", { signed: true })}
@@ -174,9 +181,15 @@ function FinancesCard({ finances: f, studentId }: { finances: StudentFinances; s
                   {formatShortDate(t.date)}
                   {t.payment?.receiptNumber && ` · reçu ${t.payment.receiptNumber}`}
                 </span>
-                {t.payment && (t.payment.cancelled ? <CancelledBadge /> : <PaymentActions payment={t.payment} />)}
+                {t.cancelled ? (
+                  <CancelledBadge />
+                ) : t.payment ? (
+                  <PaymentActions payment={t.payment} />
+                ) : (
+                  <ForfaitButton charge={{ id: Number(t.id), label: t.label, amount: -t.amount }} />
+                )}
               </div>
-              {t.payment?.cancelled && <p className="mt-1 text-xs text-zinc-400">Motif : {t.payment.cancelled.reason}</p>}
+              {t.cancelled && <p className="mt-1 text-xs text-zinc-400">Motif : {t.cancelled.reason}</p>}
             </li>
           ))}
         </ul>

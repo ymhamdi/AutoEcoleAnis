@@ -4,19 +4,20 @@ import Link from "next/link";
 import { CircleAlert, LoaderCircle, Save } from "lucide-react";
 import { controlClasses, Field, fieldAria, Select } from "@/components/ui/form";
 import { CATEGORY_LABELS, LICENSE_CATEGORIES, type LicenseCategory } from "@/lib/categories";
-import { updateStudentDossier, type StudentFormState } from "@/lib/server/actions/students";
+import { updateStudentDossier, type StudentField, type StudentFormState } from "@/lib/server/actions/students";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
 
+export type StudentIdentityValues = {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  cin: string;
+  category: LicenseCategory;
+};
+
 type StudentDossierFormProps = {
-  initial: {
-    id: number;
-    firstName: string;
-    lastName: string;
-    phone: string;
-    cin: string;
-    category: LicenseCategory;
-  };
+  initial: StudentIdentityValues & { id: number };
   cancelHref: string;
 };
 
@@ -36,73 +37,7 @@ export function StudentDossierForm({ initial, cancelHref }: StudentDossierFormPr
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="firstName" label="Prénom" error={errors.firstName}>
-          <input
-            name="firstName"
-            defaultValue={initial.firstName}
-            required
-            maxLength={60}
-            autoComplete="off"
-            className={controlClasses}
-            {...fieldAria("firstName", errors.firstName)}
-          />
-        </Field>
-        <Field id="lastName" label="Nom" error={errors.lastName}>
-          <input
-            name="lastName"
-            defaultValue={initial.lastName}
-            maxLength={60}
-            autoComplete="off"
-            className={controlClasses}
-            {...fieldAria("lastName", errors.lastName)}
-          />
-        </Field>
-
-        <Field id="cin" label="N° CIN" optional error={errors.cin} hint="8 chiffres">
-          <input
-            name="cin"
-            defaultValue={initial.cin}
-            inputMode="numeric"
-            maxLength={10}
-            autoComplete="off"
-            placeholder="09845123"
-            className={cn(controlClasses, "tabular-nums")}
-            {...fieldAria("cin", errors.cin, "8 chiffres")}
-          />
-        </Field>
-        <Field id="phone" label="Téléphone" optional error={errors.phone}>
-          <input
-            name="phone"
-            type="tel"
-            defaultValue={initial.phone}
-            inputMode="tel"
-            maxLength={14}
-            autoComplete="off"
-            placeholder="98 412 309"
-            className={cn(controlClasses, "tabular-nums")}
-            {...fieldAria("phone", errors.phone)}
-          />
-        </Field>
-
-        <Field
-          id="category"
-          label="Catégorie de permis"
-          error={errors.category}
-          hint="Détermine les véhicules proposés pour le parc et la conduite."
-          className="sm:col-span-2"
-        >
-          <Select
-            name="category"
-            defaultValue={initial.category}
-            {...fieldAria("category", errors.category, "Détermine les véhicules proposés pour le parc et la conduite.")}
-          >
-            {LICENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABELS[c]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <IdentityFields initial={initial} errors={errors} />
       </div>
 
       <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] pt-6 sm:flex-row sm:justify-end">
@@ -122,5 +57,82 @@ export function StudentDossierForm({ initial, cancelHref }: StudentDossierFormPr
         </button>
       </div>
     </form>
+  );
+}
+
+type IdentityFieldsProps = { initial?: StudentIdentityValues; errors: Partial<Record<StudentField, string>> };
+
+/** Name, CIN, phone and category, for the new student and edit forms. */
+export function IdentityFields({ initial, errors }: IdentityFieldsProps) {
+  return (
+    <>
+      <Field id="firstName" label="Prénom" error={errors.firstName}>
+        <input
+          name="firstName"
+          defaultValue={initial?.firstName}
+          required
+          maxLength={60}
+          autoComplete="off"
+          className={controlClasses}
+          {...fieldAria("firstName", errors.firstName)}
+        />
+      </Field>
+      <Field id="lastName" label="Nom" error={errors.lastName}>
+        <input
+          name="lastName"
+          defaultValue={initial?.lastName}
+          maxLength={60}
+          autoComplete="off"
+          className={controlClasses}
+          {...fieldAria("lastName", errors.lastName)}
+        />
+      </Field>
+
+      <Field id="cin" label="N° CIN" optional error={errors.cin} hint="8 chiffres">
+        <input
+          name="cin"
+          defaultValue={initial?.cin}
+          inputMode="numeric"
+          maxLength={10}
+          autoComplete="off"
+          placeholder="09845123"
+          className={cn(controlClasses, "tabular-nums")}
+          {...fieldAria("cin", errors.cin, "8 chiffres")}
+        />
+      </Field>
+      <Field id="phone" label="Téléphone" optional error={errors.phone}>
+        <input
+          name="phone"
+          type="tel"
+          defaultValue={initial?.phone}
+          inputMode="tel"
+          maxLength={14}
+          autoComplete="off"
+          placeholder="98 412 309"
+          className={cn(controlClasses, "tabular-nums")}
+          {...fieldAria("phone", errors.phone)}
+        />
+      </Field>
+
+      <Field
+        id="category"
+        label="Catégorie de permis"
+        error={errors.category}
+        hint="Détermine les véhicules proposés pour le parc et la conduite."
+        className="sm:col-span-2"
+      >
+        <Select
+          name="category"
+          defaultValue={initial?.category ?? "B"}
+          {...fieldAria("category", errors.category, "Détermine les véhicules proposés pour le parc et la conduite.")}
+        >
+          {LICENSE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </>
   );
 }
