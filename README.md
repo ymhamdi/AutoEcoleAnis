@@ -60,6 +60,7 @@ Each phase's status is derived from its exam history: *En attente*, *Programmé*
 - Finances: forfait, paid, remaining, history.
 - Staff can edit the name, phone, CIN and category.
 - **New student** (`/etudiants/nouveau`, gérant and secrétariat): identity, category, registration date and forfait, typed for each student. With an e-mail, the app creates a login and shows its generated password once. Without one, the student has no login.
+- **Student access** (`/etudiants/[id]/acces`, gérant and secrétariat): add a login later, or replace a lost password. The old password and open sessions stop working.
 - The forfait can be changed with a reason. The old one stays in the history, marked cancelled.
 
 **Licence categories**: B, B véhicule adapté, C (poids lourd), CE (semi-remorque), D (bus).

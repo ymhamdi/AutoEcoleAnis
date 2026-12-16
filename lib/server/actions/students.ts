@@ -8,6 +8,7 @@ import { fullName, parseDinars } from "@/lib/utils";
 import { db, nowIso, transaction } from "../db";
 import { generatePassword, hashPassword, NO_LOGIN_HASH, noLoginEmail } from "../password";
 import { getStudentIdentity } from "../queries/dossier";
+import { clearLoginFailuresFor } from "../rate-limit";
 import { requireRole } from "../session";
 
 export type StudentField = "firstName" | "lastName" | "phone" | "cin" | "category";
@@ -47,6 +48,13 @@ function readIdentity(formData: FormData, id: number | null) {
   return { firstName, lastName, phone, cin, category, fieldErrors };
 }
 
+/** What is wrong with a login e-mail, null when it can be used. `id`: the user it is meant for. */
+function emailError(email: string, id: number | null) {
+  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Adresse e-mail invalide.";
+  const taken = db().prepare("SELECT 1 FROM users WHERE email = ? AND id IS NOT ?").get(email, id);
+  return taken ? "Cette adresse est déjà utilisée par un autre compte." : null;
+}
+
 export type NewStudentField = StudentField | "registeredAt" | "forfait" | "email";
 
 export type NewStudentState =
@@ -81,10 +89,8 @@ export async function createStudent(_prev: NewStudentState, formData: FormData):
   else if (date > today) fieldErrors.registeredAt = "Cette date est dans le futur.";
   else if (date < "2000-01-01") fieldErrors.registeredAt = "Vérifiez l'année.";
   if (email) {
-    if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fieldErrors.email = "Adresse e-mail invalide.";
-    else if (db().prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
-      fieldErrors.email = "Cette adresse est déjà utilisée par un autre compte.";
-    }
+    const problem = emailError(email, null);
+    if (problem) fieldErrors.email = problem;
   }
   if (!forfait || !isCategory(category) || Object.keys(fieldErrors).length > 0) {
     return { error: "Vérifiez les champs indiqués.", fieldErrors };
@@ -111,6 +117,37 @@ export async function createStudent(_prev: NewStudentState, formData: FormData):
   revalidatePath("/", "layout");
   if (password) return { created: { id, name: fullName(firstName, lastName), email, password } };
   redirect(`/etudiants/${id}?ok=cree`);
+}
+
+export type StudentAccessState =
+  | { error?: string; fieldErrors?: { email?: string }; created?: { email: string; password: string } }
+  | undefined;
+
+/** Gives a student a login, or a new password when theirs is lost. The old password and open sessions stop working. */
+export async function saveStudentAccess(_prev: StudentAccessState, formData: FormData): Promise<StudentAccessState> {
+  await requireRole("secretariat", "direction");
+
+  const email = text(formData.get("email")).toLowerCase();
+  // Hashed first: the checks and the write below run without a pause.
+  const password = generatePassword();
+  const passwordHash = await hashPassword(password);
+
+  const id = Number(formData.get("id"));
+  // Students only: office and instructor accounts can't be changed from here.
+  const student = Number.isInteger(id) && id > 0 ? getStudentIdentity(id) : null;
+  if (!student) return { error: "Cet élève n'existe plus." };
+  const problem = email ? emailError(email, id) : "Indiquez l'adresse e-mail de l'étudiant.";
+  if (problem) return { error: "Vérifiez les champs indiqués.", fieldErrors: { email: problem } };
+
+  const conn = db();
+  transaction(conn, () => {
+    conn.prepare("UPDATE users SET email = ?, password_hash = ? WHERE id = ?").run(email, passwordHash, id);
+    conn.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
+  });
+  clearLoginFailuresFor(email);
+
+  revalidatePath("/", "layout");
+  return { created: { email, password } };
 }
 
 /** Secretariat / gérant edit a student's identity and licence category. */

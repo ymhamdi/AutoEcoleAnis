@@ -71,6 +71,9 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
                 <KeyRound aria-hidden="true" className="size-4 shrink-0 text-zinc-500" />
                 <span className="sr-only">Accès à l&apos;espace étudiant : </span>
                 <span className="break-all">{s.email ?? "Pas d'accès en ligne"}</span>
+                <Link href={`${base}/acces`} className="shrink-0 font-semibold text-brand hover:text-brand-hover">
+                  {s.email ? "Nouveau mot de passe" : "Créer un accès"}
+                </Link>
               </span>
             )}
           </span>

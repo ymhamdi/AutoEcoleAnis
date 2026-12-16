@@ -27,3 +27,10 @@ export function recordLoginFailure(key: string) {
 export function clearLoginFailures(key: string) {
   failures.delete(key);
 }
+
+/** Lifts the limit for one e-mail on every device (keys are "ip|email"), once it has a new password. */
+export function clearLoginFailuresFor(email: string) {
+  for (const key of failures.keys()) {
+    if (key.endsWith(`|${email}`)) failures.delete(key);
+  }
+}
