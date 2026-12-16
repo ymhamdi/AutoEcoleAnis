@@ -233,6 +233,29 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       CREATE INDEX idx_payroll_lines_settlement ON payroll_lines(settlement_id);
     `,
   },
+  {
+    name: "vehicles-fuel-log",
+    // Odometer readings and consumption are worked out from the log. filled_on is a local date key.
+    sql: /* sql */ `
+      ALTER TABLE vehicles ADD COLUMN carburant TEXT NOT NULL DEFAULT 'essence' CHECK (carburant IN ('essence', 'gasoil'));
+      UPDATE vehicles SET carburant = 'gasoil' WHERE category IN ('C', 'CE', 'D');
+
+      CREATE TABLE fuel_logs (
+        id              INTEGER PRIMARY KEY,
+        vehicle_id      INTEGER NOT NULL REFERENCES vehicles(id),
+        filled_on       TEXT NOT NULL,
+        volume_ml       INTEGER NOT NULL CHECK (volume_ml > 0),
+        amount_millimes INTEGER NOT NULL CHECK (amount_millimes > 0),
+        km              INTEGER NOT NULL CHECK (km > 0),
+        recorded_by     INTEGER REFERENCES users(id),
+        created_at      TEXT NOT NULL,
+        cancelled_at    TEXT,
+        cancelled_by    INTEGER REFERENCES users(id),
+        cancel_reason   TEXT
+      );
+      CREATE INDEX idx_fuel_logs_vehicle ON fuel_logs(vehicle_id, filled_on);
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */

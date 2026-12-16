@@ -87,7 +87,7 @@ export default async function ManagerOverviewPage() {
         <StatTile
           label="Charges"
           value={wholeDinars(finTotalCharges())}
-          hint="Assurances de l'année et paie brute depuis janvier · hors carburant"
+          hint="Assurances de l'année, paie brute et carburant depuis janvier"
           icon={Receipt}
           index={4}
         />

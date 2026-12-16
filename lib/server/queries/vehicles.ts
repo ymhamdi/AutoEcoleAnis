@@ -2,8 +2,10 @@ import "server-only";
 import type { LicenseCategory } from "@/lib/categories";
 import { getCompliance, isExpiredOn } from "@/lib/compliance";
 import { toDateKey } from "@/lib/dates";
+import type { Carburant } from "@/lib/fuel";
 import type { Assurance, VehicleDTO } from "@/lib/types";
 import { db } from "../db";
+import { fuelCostThisYear } from "./fuel";
 import { grossPayThisYear } from "./payroll";
 
 type VehicleRow = {
@@ -12,6 +14,7 @@ type VehicleRow = {
   plate: string;
   serie: string | null;
   category: LicenseCategory;
+  carburant: Carburant;
   derniere_visite: string | null;
   prochaine_visite: string | null;
   assurance_compagnie: string | null;
@@ -22,7 +25,7 @@ type VehicleRow = {
 };
 
 const SELECT = /* sql */ `
-  SELECT id, name, plate, serie, category, derniere_visite, prochaine_visite, assurance_compagnie,
+  SELECT id, name, plate, serie, category, carburant, derniere_visite, prochaine_visite, assurance_compagnie,
          assurance_numero_police, assurance_date_debut, assurance_date_expiration, assurance_montant_annuel_millimes
     FROM vehicles WHERE active = 1`;
 
@@ -43,6 +46,7 @@ const toDTO = (row: VehicleRow): VehicleDTO => ({
   plate: row.plate,
   serie: row.serie,
   category: row.category,
+  carburant: row.carburant,
   derniereVisite: row.derniere_visite,
   prochaineVisite: row.prochaine_visite,
   assurance: toAssurance(row),
@@ -79,10 +83,10 @@ export function expiredDocumentsOn(vehicle: VehicleDTO, day: string) {
   ].filter((d): d is { label: string; expiration: string } => isExpiredOn(d.expiration, day));
 }
 
-/** Operating expenses known to the app, in DT: yearly insurance + gross pay earned since 1 January. Fuel is not tracked yet. */
+/** Operating expenses, in DT: yearly insurance + gross pay earned and fuel bought since 1 January. */
 export function finTotalCharges(): number {
   const { total } = db()
     .prepare("SELECT COALESCE(SUM(assurance_montant_annuel_millimes), 0) AS total FROM vehicles WHERE active = 1")
     .get() as { total: number };
-  return total / 1000 + grossPayThisYear();
+  return total / 1000 + grossPayThisYear() + fuelCostThisYear();
 }

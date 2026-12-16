@@ -31,7 +31,10 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 
 - Visite technique and assurance of each vehicle, with days remaining and status: *Valide*, *À renouveler* (30 days or less), *Expirée* or *Non renseignée*. A document is still valid on its expiry day.
 - The menu badge counts the documents expired or to renew.
-- The gérant's "Charges" figure adds up the annual insurance amounts and the instructors' gross pay earned since 1 January. Fuel isn't tracked yet.
+- Fuel log: each fill-up records the litres, amount and odometer reading. L/100 km = litres / distance since the previous fill-up. The vehicle's kilometres and average come from the log.
+- Instructors record fill-ups from `/carburant` and see only their own. The office sees them all and cancels mistakes with a reason.
+- A reading below the previous one, a jump of more than 2,000 km or a fill-up already recorded asks for confirmation. No consumption is calculated when no distance was covered.
+- The "Charges" figure adds up the annual insurance amounts, plus the instructors' gross pay and the fuel bought since 1 January.
 
 **Payments** (`/paiements`, gérant and secrétariat)
 
@@ -116,7 +119,8 @@ app/
     etudiants/                students list, new student, dossier, dossier edit
     moniteurs/, ma-paie/      instructor payroll, and each instructor's own pay
     paiements/                payments and receipts
-    vehicules/                vehicles, visite technique, assurance
+    vehicules/                vehicles, visite technique, assurance, fuel log
+    carburant/                fill-ups recorded by an instructor
     etudiant/                 student dashboard and appointments
 components/
   appointments/               appointment item, booking form, completion form
@@ -145,7 +149,6 @@ Every page and server action checks the user's role on the server. `proxy.ts` on
 
 ## Roadmap
 
-- **Fleet:** mileage, fuel type, and a fuel log with automatic L/100 km.
 - **E-learning:** code lessons and a timed multiple-choice mock exam, with score history in the dossier.
 - **Reminders:** SMS or WhatsApp before sessions, exams and visite technique expiry.
 

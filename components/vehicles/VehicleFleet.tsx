@@ -7,14 +7,23 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { describeDaysLeft, getCompliance, type ComplianceStatus } from "@/lib/compliance";
 import { formatShortDate } from "@/lib/dates";
+import { CARBURANT_LABELS, formatConso, formatKm, type FuelSummary } from "@/lib/fuel";
 import type { VehicleDTO } from "@/lib/types";
 import { cn, formatMoney } from "@/lib/utils";
 import { AssuranceForm, VisiteForm } from "./ComplianceForms";
+import { FuelButton } from "./FuelModals";
 
 type OpenModal = { type: "visite" | "assurance"; vehId: number };
 
-/** Fleet cards (Visite Technique + Assurance) and the two renewal modals. */
-export function VehicleFleet({ vehicles, today }: { vehicles: VehicleDTO[]; today: string }) {
+type VehicleFleetProps = {
+  vehicles: VehicleDTO[];
+  /** Last reading and average consumption, by vehicle id. */
+  fuel: Record<number, FuelSummary>;
+  today: string;
+};
+
+/** Fleet cards (Visite Technique, Assurance, fuel) and the two renewal modals. Needs <FuelModals> around it. */
+export function VehicleFleet({ vehicles, fuel, today }: VehicleFleetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [modal, setModal] = useState<OpenModal | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -56,6 +65,7 @@ export function VehicleFleet({ vehicles, today }: { vehicles: VehicleDTO[]; toda
           <VehicleCard
             key={v.id}
             vehicle={v}
+            fuel={fuel[v.id]}
             today={today}
             index={i}
             onVisite={() => openVisiteModal(v.id)}
@@ -93,13 +103,14 @@ export function VehicleFleet({ vehicles, today }: { vehicles: VehicleDTO[]; toda
 
 type VehicleCardProps = {
   vehicle: VehicleDTO;
+  fuel?: FuelSummary;
   today: string;
   index: number;
   onVisite: () => void;
   onAssurance: () => void;
 };
 
-function VehicleCard({ vehicle: v, today, index, onVisite, onAssurance }: VehicleCardProps) {
+function VehicleCard({ vehicle: v, fuel, today, index, onVisite, onAssurance }: VehicleCardProps) {
   const Icon = CATEGORY_ICONS[v.category];
   const visite = getCompliance(v.prochaineVisite, today);
   const assurance = getCompliance(v.assurance?.dateExpiration ?? null, today);
@@ -142,7 +153,28 @@ function VehicleCard({ vehicle: v, today, index, onVisite, onAssurance }: Vehicl
           onAction={onAssurance}
         />
       </div>
+
+      <section
+        aria-label="Kilométrage et carburant"
+        className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
+      >
+        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <FuelFact label="Carburant" value={CARBURANT_LABELS[v.carburant]} />
+          <FuelFact label="Kilométrage" value={fuel?.km != null ? formatKm(fuel.km) : "—"} />
+          <FuelFact label="Moyenne" value={fuel?.consoMoyenne != null ? formatConso(fuel.consoMoyenne) : "—"} />
+        </dl>
+        <FuelButton vehicle={v} />
+      </section>
     </Card>
+  );
+}
+
+function FuelFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-zinc-400">{label}</dt>
+      <dd className="font-semibold text-zinc-200 tabular-nums">{value}</dd>
+    </div>
   );
 }
 

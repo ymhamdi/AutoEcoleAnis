@@ -10,6 +10,7 @@ export type NavIconName =
   | "students"
   | "vehicles"
   | "payments"
+  | "fuel"
   | "appointments"
   | "mail"
   | "library"
@@ -60,6 +61,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   instructeur: [
     { href: "/planning", label: "Mon planning", shortLabel: "Planning", icon: "steering" },
     { href: "/etudiants", label: "Mes étudiants", shortLabel: "Étudiants", icon: "students" },
+    { href: "/carburant", label: "Carburant", shortLabel: "Carburant", icon: "fuel" },
     { href: "/ma-paie", label: "Ma paie", shortLabel: "Ma paie", icon: "payments" },
     messagerie,
     parametres,

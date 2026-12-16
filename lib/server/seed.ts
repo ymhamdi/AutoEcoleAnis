@@ -2,7 +2,7 @@ import "server-only";
 import type { DatabaseSync } from "node:sqlite";
 import type { AppointmentKind, AppointmentStatus, ExamResult } from "@/lib/appointments";
 import { defaultLocation } from "@/lib/appointments";
-import type { LicenseCategory } from "@/lib/categories";
+import { HEAVY_CATEGORIES, type LicenseCategory } from "@/lib/categories";
 import { addDays, toDateKey, zonedTimeToUtc } from "@/lib/dates";
 import type { Role } from "@/lib/roles";
 import { hashPasswordSync } from "./password";
@@ -203,12 +203,12 @@ export function seedDatabase(conn: DatabaseSync) {
   }
 
   const insertVehicle = conn.prepare(
-    "INSERT INTO vehicles (name, plate, serie, category, transmission) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO vehicles (name, plate, serie, category, transmission, carburant) VALUES (?, ?, ?, ?, ?, ?)",
   );
   const vehicles = {} as Record<keyof typeof VEHICLES, number>;
   for (const [key, v] of Object.entries(VEHICLES) as [keyof typeof VEHICLES, (typeof VEHICLES)[keyof typeof VEHICLES]][]) {
     const serie = v.plate.split(" ")[0]!;
-    vehicles[key] = Number(insertVehicle.run(v.name, v.plate, serie, v.category, v.transmission).lastInsertRowid);
+    vehicles[key] = Number(insertVehicle.run(v.name, v.plate, serie, v.category, v.transmission, HEAVY_CATEGORIES.includes(v.category) ? "gasoil" : "essence").lastInsertRowid);
   }
 
   const insertTest = conn.prepare("INSERT INTO code_tests (student_id, score, taken_at) VALUES (?, ?, ?)");

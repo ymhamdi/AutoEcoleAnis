@@ -20,7 +20,7 @@ export const ROLE_HOME: Record<Role, string> = {
 export const ROLE_AREAS: Record<Role, string[]> = {
   direction: ["/gerant", "/agenda", "/etudiants", "/moniteurs", "/paiements", "/vehicules"],
   secretariat: ["/agenda", "/etudiants", "/moniteurs", "/paiements", "/vehicules"],
-  instructeur: ["/planning", "/etudiants", "/ma-paie"],
+  instructeur: ["/planning", "/etudiants", "/carburant", "/ma-paie"],
   eleve: ["/etudiant"],
 };
 

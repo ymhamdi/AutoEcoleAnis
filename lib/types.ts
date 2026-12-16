@@ -1,6 +1,7 @@
 // Plain data shapes passed from the server layer to components (DTOs).
 import type { AppointmentKind, AppointmentStatus, ExamResult } from "./appointments";
 import type { LicenseCategory } from "./categories";
+import type { Carburant } from "./fuel";
 import type { PaymentMode } from "./payments";
 import type { Role } from "./roles";
 
@@ -39,6 +40,7 @@ export type VehicleDTO = {
   plate: string;
   serie: string | null;
   category: LicenseCategory;
+  carburant: Carburant;
   derniereVisite: string | null;
   prochaineVisite: string | null;
   /** null = not recorded ("Non renseignée"). */
