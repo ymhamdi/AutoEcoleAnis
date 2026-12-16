@@ -7,12 +7,14 @@ import {
   EXAM_RESULT_LABELS,
   isExamKind,
   isKind,
+  KIND_LABELS,
   KINDS_WITH_INSTRUCTOR,
   PHASE_LABELS,
   phaseOf,
+  type AppointmentKind,
 } from "@/lib/appointments";
 import { CATEGORY_LABELS } from "@/lib/categories";
-import { formatShortDate, formatTimeRange, isDateKey, isTimeKey, zonedTimeToUtc } from "@/lib/dates";
+import { formatShortDate, formatTimeRange, isDateKey, isTimeKey, toDateKey, zonedTimeToUtc } from "@/lib/dates";
 import { examPhaseState } from "@/lib/exams";
 import type { AppointmentDTO } from "@/lib/types";
 import { db, nowIso, transaction } from "../db";
@@ -25,6 +27,7 @@ import {
   listExamAttempts,
   userHasRole,
 } from "../queries/appointments";
+import { expiredDocumentsOn, getVehicle } from "../queries/vehicles";
 import { requireRole } from "../session";
 
 export type AppointmentField =
@@ -43,6 +46,8 @@ export type AppointmentFormState =
       error?: string;
       fieldErrors?: Partial<Record<AppointmentField, string>>;
       conflicts?: string[];
+      /** Nothing was saved: the vehicle's documents will have expired. Resubmit with confirmExpired = key to go ahead. */
+      warning?: { key: string; title: string; documents: string[] };
     }
   | undefined;
 
@@ -52,13 +57,15 @@ const parseId = (value: FormDataEntryValue | null) => {
 };
 const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 
-function describeConflict(c: AppointmentDTO, input: { studentId: number; instructorId: number | null; vehicleId: number | null }) {
-  const when = formatTimeRange(c.startsAt, c.endsAt);
-  if (input.instructorId && c.instructor?.id === input.instructorId)
-    return `${c.instructor.name} a déjà un rendez-vous de ${when} (étudiant : ${c.student.name}).`;
-  if (c.student.id === input.studentId) return `${c.student.name} a déjà un rendez-vous de ${when}.`;
-  if (input.vehicleId && c.vehicle?.id === input.vehicleId) return `Le véhicule ${c.vehicle.name} est déjà réservé de ${when}.`;
-  return `Conflit avec un rendez-vous de ${when}.`;
+/** "Moniteur et véhicule déjà pris : leçon de conduite du 17/12/2026, 09:00 – 11:00, Léa Bernard avec Jean Perrin (Kia Rio)." */
+function describeConflict(c: AppointmentDTO, taken: { student: boolean; instructor: boolean; vehicle: boolean }) {
+  const who = [taken.student && "étudiant", taken.instructor && "moniteur", taken.vehicle && "véhicule"].filter(Boolean).join(", ");
+  const reasons = who.replace(/, ([^,]+)$/, " et $1").replace(/^./, (first) => first.toUpperCase());
+  const session = `${KIND_LABELS[c.kind].toLowerCase()} du ${formatShortDate(c.startsAt)}, ${formatTimeRange(c.startsAt, c.endsAt)}`;
+  // A Code class is named once, not once per candidate attending it.
+  const student = c.kind === "code" && !taken.student ? null : c.student.name;
+  const people = [student, c.instructor && `avec ${c.instructor.name}`, c.vehicle && `(${c.vehicle.name})`].filter(Boolean).join(" ");
+  return `${reasons} déjà pris : ${session}, ${people}.`;
 }
 
 export async function saveAppointment(_prev: AppointmentFormState, formData: FormData): Promise<AppointmentFormState> {
@@ -135,12 +142,48 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
   const conn = db();
   const outcome = transaction(conn, () => {
     if (needsInstructor && !vehicleId) {
-      vehicleId = findFreeVehicle({ category: category!, startsAt, endsAt, excludeId: id ?? undefined });
-      if (!vehicleId) return { noVehicle: true as const };
+      vehicleId = findFreeVehicle({ category: category!, date, startsAt, endsAt, excludeId: id ?? undefined });
     }
-    const resources = { studentId: studentId!, instructorId, vehicleId };
-    const found = findConflicts({ startsAt, endsAt, ...resources, excludeId: id ?? undefined });
-    if (found.length > 0) return { conflicts: found.map((c) => describeConflict(c, resources)) };
+    const noVehicle = needsInstructor && !vehicleId;
+    const found = findConflicts({
+      kind: kind as AppointmentKind,
+      startsAt,
+      endsAt,
+      studentId: studentId!,
+      instructorId,
+      vehicleId,
+      vehicleCategory: noVehicle ? category! : undefined,
+      excludeId: id ?? undefined,
+    });
+    if (noVehicle || found.length > 0) {
+      const conflicts = found.map((c) =>
+        describeConflict(c, {
+          student: c.student.id === studentId,
+          instructor: instructorId !== null && c.instructor?.id === instructorId,
+          vehicle: c.vehicle !== null && (noVehicle ? getVehicleCategory(c.vehicle.id) === category : c.vehicle.id === vehicleId),
+        }),
+      );
+      return { conflicts: [...new Set(conflicts)], noVehicle };
+    }
+
+    // Expired documents don't block: the user confirms. The key ties that answer to this vehicle, day and documents.
+    const vehicle = vehicleId ? getVehicle(vehicleId) : null;
+    const expired = vehicle ? expiredDocumentsOn(vehicle, date) : [];
+    if (vehicle && expired.length > 0) {
+      const key = [vehicle.id, date, ...expired.map((d) => d.label + d.expiration)].join("|");
+      if (formData.get("confirmExpired") !== key) {
+        const today = toDateKey();
+        return {
+          warning: {
+            key,
+            title: `${vehicle.name} (${vehicle.plate}) ne sera pas en règle le ${formatShortDate(startsAt)}.`,
+            documents: expired.map(
+              (d) => `${d.label} : ${d.expiration < today ? "a expiré" : "expire"} le ${formatShortDate(d.expiration)}.`,
+            ),
+          },
+        };
+      }
+    }
 
     const values = {
       studentId: studentId!,
@@ -174,14 +217,15 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
     return { saved: true as const };
   });
 
-  if ("noVehicle" in outcome) {
+  if ("warning" in outcome) return { warning: outcome.warning };
+  if ("conflicts" in outcome) {
     return {
       error: "Ce créneau n'est pas disponible.",
-      fieldErrors: { vehicleId: `Aucun véhicule ${CATEGORY_LABELS[category!]} n'est libre sur ce créneau.` },
+      conflicts: outcome.conflicts,
+      fieldErrors: outcome.noVehicle
+        ? { vehicleId: `Aucun véhicule ${CATEGORY_LABELS[category!]} n'est libre sur ce créneau.` }
+        : undefined,
     };
-  }
-  if ("conflicts" in outcome) {
-    return { error: "Ce créneau n'est pas disponible.", conflicts: outcome.conflicts };
   }
 
   revalidatePath("/", "layout");

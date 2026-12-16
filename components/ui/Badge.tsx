@@ -14,6 +14,10 @@ import {
   Clock,
   Container,
   FileBadge,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+  ShieldX,
   SquareParking,
   Truck,
   UserX,
@@ -29,6 +33,7 @@ import {
   type ExamResult,
 } from "@/lib/appointments";
 import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, type LicenseCategory } from "@/lib/categories";
+import { COMPLIANCE_LABELS, type ComplianceStatus } from "@/lib/compliance";
 import { EXAM_PHASE_STATUS_LABELS, type ExamPhaseStatus } from "@/lib/exams";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +103,24 @@ export function ExamPhaseBadge({ status, phase, compact }: { status: ExamPhaseSt
           {label}
         </>
       )}
+    </span>
+  );
+}
+
+const COMPLIANCE_STYLES: Record<ComplianceStatus, { icon: LucideIcon; className: string }> = {
+  valide: { icon: ShieldCheck, className: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/20" },
+  a_renouveler: { icon: ShieldAlert, className: "bg-amber-400/10 text-amber-300 ring-amber-400/20" },
+  expiree: { icon: ShieldX, className: "bg-red-400/10 text-red-300 ring-red-400/20" },
+  non_renseignee: { icon: ShieldQuestion, className: "bg-white/[0.04] text-zinc-400 ring-white/[0.08]" },
+};
+
+/** State of a vehicle document (Visite Technique, Assurance). */
+export function ComplianceBadge({ status }: { status: ComplianceStatus }) {
+  const { icon: Icon, className } = COMPLIANCE_STYLES[status];
+  return (
+    <span className={cn(base, className)}>
+      <Icon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
+      {COMPLIANCE_LABELS[status]}
     </span>
   );
 }

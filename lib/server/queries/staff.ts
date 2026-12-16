@@ -63,16 +63,21 @@ export function getDirectionOverview(now = new Date()) {
     )
     .get() as { averageScore: number | null };
 
+  // A group Code class is stored once per candidate but is one session for its instructor:
+  // it counts once, as done as soon as one candidate's attendance is recorded (MIN: 'effectue' < 'planifie').
   const workload = (
     conn
       .prepare(
         `SELECT i.id, i.first_name, i.last_name,
                 COALESCE(SUM(CASE WHEN a.status = 'effectue' THEN (julianday(a.ends_at) - julianday(a.starts_at)) * 1440 END), 0) AS done,
                 COALESCE(SUM(CASE WHEN a.status = 'planifie' THEN (julianday(a.ends_at) - julianday(a.starts_at)) * 1440 END), 0) AS planned,
-                COUNT(a.id) AS lessons
+                COUNT(a.starts_at) AS lessons
            FROM users i
-           LEFT JOIN appointments a
-                  ON a.instructor_id = i.id AND a.starts_at >= ? AND a.starts_at < ? AND a.status IN ('effectue', 'planifie')
+           LEFT JOIN (SELECT instructor_id, starts_at, ends_at, MIN(status) AS status
+                        FROM appointments
+                       WHERE starts_at >= ? AND starts_at < ? AND status IN ('effectue', 'planifie')
+                       GROUP BY instructor_id, starts_at, ends_at, CASE WHEN kind = 'code' THEN 'code' ELSE id END) a
+                  ON a.instructor_id = i.id
           WHERE i.role = 'instructeur' AND i.active = 1
           GROUP BY i.id ORDER BY i.first_name`,
       )
@@ -249,7 +254,12 @@ export function getInstructorPlanning(instructorId: number, weekKey: string, now
     statuses: ["planifie", "effectue", "absent"],
   });
 
-  const sumMinutes = (list: AppointmentDTO[]) => list.reduce((sum, a) => sum + minutesBetween(a.startsAt, a.endsAt), 0);
+  // A group Code class is one session for the instructor, however many candidates attend.
+  const oncePerClass = (list: AppointmentDTO[]) => [
+    ...new Map(list.map((a) => [a.kind === "code" ? `code ${a.startsAt} ${a.endsAt}` : a.id, a])).values(),
+  ];
+  const sumMinutes = (list: AppointmentDTO[]) =>
+    oncePerClass(list).reduce((sum, a) => sum + minutesBetween(a.startsAt, a.endsAt), 0);
 
   return {
     weekStart,
@@ -260,7 +270,7 @@ export function getInstructorPlanning(instructorId: number, weekKey: string, now
     stats: {
       weekMinutes: sumMinutes(weekAppointments.filter((a) => a.status !== "absent")),
       weekDoneMinutes: sumMinutes(weekAppointments.filter((a) => a.status === "effectue")),
-      weekLessons: weekAppointments.length,
+      weekLessons: oncePerClass(weekAppointments).length,
       students: new Set(weekAppointments.map((a) => a.student.id)).size,
     },
   };

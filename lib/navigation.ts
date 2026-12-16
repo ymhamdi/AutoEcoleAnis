@@ -8,6 +8,7 @@ export type NavIconName =
   | "calendar-plus"
   | "steering"
   | "students"
+  | "vehicles"
   | "appointments"
   | "mail"
   | "library"
@@ -25,14 +26,19 @@ export type NavItem = {
   soon?: boolean;
 };
 
+const vehicules: NavItem = { href: "/vehicules", label: "Véhicules", shortLabel: "Véhicules", icon: "vehicles" };
 const messagerie: NavItem = { href: "/messagerie", label: "Messagerie", shortLabel: "Messages", icon: "mail", soon: true };
 const parametres: NavItem = { href: "/parametres", label: "Paramètres", shortLabel: "Réglages", icon: "settings", footer: true, soon: true };
+
+/** Alert count shown on a nav item, keyed by its href. */
+export type NavBadges = Record<string, { count: number; label: string; critical: boolean }>;
 
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   direction: [
     { href: "/gerant", label: "Vue d'ensemble", shortLabel: "Accueil", icon: "dashboard" },
     { href: "/agenda", label: "Agenda", shortLabel: "Agenda", icon: "calendar" },
     { href: "/etudiants", label: "Étudiants", shortLabel: "Étudiants", icon: "students" },
+    vehicules,
     messagerie,
     parametres,
   ],
@@ -40,6 +46,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/agenda", label: "Agenda", shortLabel: "Agenda", icon: "calendar" },
     { href: "/agenda/nouveau", label: "Nouveau rendez-vous", shortLabel: "Nouveau", icon: "calendar-plus" },
     { href: "/etudiants", label: "Étudiants", shortLabel: "Étudiants", icon: "students" },
+    vehicules,
     messagerie,
     parametres,
   ],

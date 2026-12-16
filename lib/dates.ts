@@ -73,6 +73,15 @@ export function addDays(dateKey: string, days: number): string {
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
+/** Whole calendar days from one date key to another (negative when `toKey` is earlier). */
+export function daysBetween(fromKey: string, toKey: string): number {
+  const dayNumber = (key: string) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return Date.UTC(y!, m! - 1, d!) / 86_400_000;
+  };
+  return dayNumber(toKey) - dayNumber(fromKey);
+}
+
 /** 0 = Monday … 6 = Sunday */
 export function weekdayIndex(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);

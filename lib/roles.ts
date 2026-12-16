@@ -18,8 +18,8 @@ export const ROLE_HOME: Record<Role, string> = {
 
 /** Route prefixes each role may open. Pages still enforce this server-side. */
 export const ROLE_AREAS: Record<Role, string[]> = {
-  direction: ["/gerant", "/agenda", "/etudiants"],
-  secretariat: ["/agenda", "/etudiants"],
+  direction: ["/gerant", "/agenda", "/etudiants", "/vehicules"],
+  secretariat: ["/agenda", "/etudiants", "/vehicules"],
   instructeur: ["/planning", "/etudiants"],
   eleve: ["/etudiant"],
 };

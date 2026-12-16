@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Header } from "@/components/shell/Header";
 import { SideNav } from "@/components/shell/SideNav";
 import { SCHOOL } from "@/lib/appointments";
-import { NAV_BY_ROLE } from "@/lib/navigation";
+import { NAV_BY_ROLE, type NavBadges } from "@/lib/navigation";
 import { listAppointments } from "@/lib/server/queries/appointments";
 import { countUpcoming } from "@/lib/server/queries/student";
+import { countComplianceAlerts } from "@/lib/server/queries/vehicles";
 import { requireUser } from "@/lib/server/session";
 import type { SessionUser } from "@/lib/types";
 
@@ -32,10 +33,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main id="contenu" className="min-w-0 flex-1 space-y-6 md:space-y-8 md:pt-4">
           {children}
         </main>
-        <SideNav items={NAV_BY_ROLE[user.role]} />
+        <SideNav items={NAV_BY_ROLE[user.role]} badges={navBadgesFor(user)} />
       </div>
     </>
   );
+}
+
+/** Vehicle documents (Visite Technique + Assurance) expired or to renew within 30 days. */
+function navBadgesFor(user: SessionUser): NavBadges {
+  if (user.role !== "direction" && user.role !== "secretariat") return {};
+  const { count, expired, toRenew } = countComplianceAlerts();
+  const label = `Visites techniques et assurances : ${expired} expirée${expired > 1 ? "s" : ""}, ${toRenew} à renouveler`;
+  return { "/vehicules": { count, label, critical: expired > 0 } };
 }
 
 function notificationsFor(user: SessionUser) {

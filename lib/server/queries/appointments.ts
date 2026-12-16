@@ -99,13 +99,19 @@ export function getAppointment(id: number): AppointmentDTO | null {
   return row ? toDTO(row) : null;
 }
 
-/** Active (non-cancelled, non-absent) appointments overlapping [startsAt, endsAt) that share a person or vehicle. */
+/**
+ * Active (non-cancelled, non-absent) appointments overlapping [startsAt, endsAt) that share a person or vehicle.
+ * Code sessions are group classes: the same class (same instructor, same start and end) doesn't block its instructor.
+ */
 export function findConflicts(input: {
+  kind: AppointmentKind;
   startsAt: string;
   endsAt: string;
   studentId: number;
   instructorId: number | null;
   vehicleId: number | null;
+  /** Match every vehicle of this category (to explain why none is free). */
+  vehicleCategory?: LicenseCategory;
   excludeId?: number;
 }): AppointmentDTO[] {
   const rows = db()
@@ -115,16 +121,20 @@ export function findConflicts(input: {
           AND a.starts_at < :endsAt AND a.ends_at > :startsAt
           AND a.id != :excludeId
           AND (a.student_id = :studentId
-               OR (:instructorId IS NOT NULL AND a.instructor_id = :instructorId)
-               OR (:vehicleId IS NOT NULL AND a.vehicle_id = :vehicleId))
+               OR (:instructorId IS NOT NULL AND a.instructor_id = :instructorId
+                   AND NOT (:kind = 'code' AND a.kind = 'code' AND a.starts_at = :startsAt AND a.ends_at = :endsAt))
+               OR (:vehicleId IS NOT NULL AND a.vehicle_id = :vehicleId)
+               OR (:vehicleCategory IS NOT NULL AND v.category = :vehicleCategory))
         ORDER BY a.starts_at`,
     )
     .all({
+      kind: input.kind,
       startsAt: input.startsAt,
       endsAt: input.endsAt,
       studentId: input.studentId,
       instructorId: input.instructorId,
       vehicleId: input.vehicleId,
+      vehicleCategory: input.vehicleCategory ?? null,
       excludeId: input.excludeId ?? -1,
     }) as AppointmentRow[];
   return rows.map(toDTO);
@@ -182,9 +192,14 @@ export function getStudentCategory(studentId: number): LicenseCategory {
   return row?.license ?? "B";
 }
 
-/** First active vehicle of the category with no active appointment overlapping [startsAt, endsAt). */
+/**
+ * First active vehicle of the category with no active appointment overlapping [startsAt, endsAt).
+ * One whose Visite Technique or Assurance will have expired on the day is only picked when no other is free.
+ */
 export function findFreeVehicle(input: {
   category: LicenseCategory;
+  /** Local date key of the session. */
+  date: string;
   startsAt: string;
   endsAt: string;
   excludeId?: number;
@@ -198,10 +213,17 @@ export function findFreeVehicle(input: {
                  WHERE a.vehicle_id = v.id AND a.id != :excludeId
                    AND a.status IN ('planifie', 'effectue')
                    AND a.starts_at < :endsAt AND a.ends_at > :startsAt)
-        ORDER BY v.serie, v.id
+        ORDER BY COALESCE(v.prochaine_visite < :date, 0) OR COALESCE(v.assurance_date_expiration < :date, 0),
+                 v.serie, v.id
         LIMIT 1`,
     )
-    .get({ category: input.category, startsAt: input.startsAt, endsAt: input.endsAt, excludeId: input.excludeId ?? -1 }) as
+    .get({
+      category: input.category,
+      date: input.date,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      excludeId: input.excludeId ?? -1,
+    }) as
     | { id: number }
     | undefined;
   return row?.id ?? null;

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { CalendarCheck, CircleAlert, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarCheck, CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react";
 import { controlClasses, Field, fieldAria, Select } from "@/components/ui/form";
 import {
   APPOINTMENT_KINDS,
@@ -65,6 +65,15 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
   const needsInstructor = KINDS_WITH_INSTRUCTOR.includes(kind);
   const errors = state?.fieldErrors ?? {};
   const editing = initial.id != null;
+
+  // Expired vehicle documents: nothing is saved until the user confirms.
+  const warningRef = useRef<HTMLDialogElement>(null);
+  const warning = state?.warning;
+  useEffect(() => {
+    const dialog = warningRef.current;
+    if (!state?.warning) dialog?.close();
+    else if (!dialog?.open) dialog?.showModal();
+  }, [state]);
 
   // Practical sessions use a vehicle of the student's category.
   const category = students.find((s) => String(s.id) === studentId)?.category;
@@ -262,6 +271,43 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
           {editing ? "Enregistrer les modifications" : "Créer le rendez-vous"}
         </button>
       </div>
+
+      {/* Kept last: Enter in a field must trigger the main button, never the confirmation. */}
+      <dialog
+        ref={warningRef}
+        aria-labelledby="expired-title"
+        aria-describedby="expired-documents"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-amber-400/30 bg-surface p-5 text-zinc-200 shadow-2xl backdrop:bg-black/70 sm:p-6"
+      >
+        <h2 id="expired-title" className="flex items-start gap-3 font-bold text-white">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-300" />
+          {warning?.title}
+        </h2>
+        <ul id="expired-documents" className="mt-3 space-y-1 pl-8 text-sm text-amber-200">
+          {warning?.documents.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={() => warningRef.current?.close()}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-white/10 px-5 text-sm font-semibold text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            name="confirmExpired"
+            value={warning?.key ?? ""}
+            disabled={pending}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white transition-all duration-200 hover:bg-brand-hover active:scale-[0.98] active:bg-brand-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-60"
+          >
+            {pending && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+            Enregistrer quand même
+          </button>
+        </div>
+      </dialog>
     </form>
   );
 }

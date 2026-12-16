@@ -22,9 +22,16 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 **Scheduling**
 
 - Session types: code, parc and conduite sessions, plus the code, parc and conduite exams.
-- Double-booking of a student, an instructor or a vehicle is rejected. The check and the write run in one transaction.
-- Practical sessions (parc, conduite) use a vehicle of the student's licence category. "Automatique" books the first free one. The adapted vehicle (série 247) serves category "B véhicule adapté".
+- Double-booking of a student, an instructor or a vehicle is rejected, and the message names the session in the way. The check and the write run in one transaction. Several students can share one Code class (same instructor, same start and end).
+- Practical sessions (parc, conduite) use a vehicle of the student's licence category. "Automatique" books the first free one, preferring vehicles whose documents are valid that day. The adapted vehicle (série 247) serves category "B véhicule adapté".
+- If the vehicle's visite technique or assurance will have expired on the day of the session, the app asks for confirmation before saving.
 - An exam can't be booked for a phase already passed, or while another exam of that phase is planned.
+
+**Vehicles** (`/vehicules`, gérant and secrétariat)
+
+- Visite technique and assurance of each vehicle, with days remaining and status: *Valide*, *À renouveler* (30 days or less), *Expirée* or *Non renseignée*. A document is still valid on its expiry day.
+- The menu badge counts the documents expired or to renew.
+- The gérant's "Charges" figure adds up the annual insurance amounts. Payroll and fuel aren't tracked yet.
 
 **Exams**
 
@@ -117,7 +124,7 @@ Every page and server action checks the user's role on the server. `proxy.ts` on
 
 ## Roadmap
 
-- **Fleet:** mileage, visite technique dates with expiry alerts, fuel type, and a fuel log with automatic L/100 km.
+- **Fleet:** mileage, fuel type, and a fuel log with automatic L/100 km.
 - **Payments:** record installments (avances) with payment method, printable receipts, and a payments page with totals.
 - **Instructor payroll:** hours per phase from completed sessions, hourly rate (7 or 8 DT), advances, settlement.
 - **New student form**, with or without a portal account.

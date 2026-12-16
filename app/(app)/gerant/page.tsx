@@ -8,6 +8,7 @@ import {
   Coffee,
   GraduationCap,
   History,
+  Receipt,
   Target,
   Users,
   Wallet,
@@ -24,6 +25,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatTile } from "@/components/ui/StatTile";
 import { formatDayHeading } from "@/lib/dates";
 import { getDirectionOverview } from "@/lib/server/queries/staff";
+import { finTotalCharges } from "@/lib/server/queries/vehicles";
 import { requireRole } from "@/lib/server/session";
 import { formatMoney } from "@/lib/utils";
 
@@ -58,7 +60,7 @@ export default async function ManagerOverviewPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
         <StatTile
           label="Étudiants actifs"
           value={k.activeStudents}
@@ -83,11 +85,18 @@ export default async function ManagerOverviewPage() {
           index={3}
         />
         <StatTile
+          label="Charges"
+          value={wholeDinars(finTotalCharges())}
+          hint="Assurances, montant annuel · hors paie et carburant"
+          icon={Receipt}
+          index={4}
+        />
+        <StatTile
           label="Score code moyen"
           value={k.averageScore == null ? "—" : `${k.averageScore} %`}
           hint="Dernier test de chaque étudiant"
           icon={Target}
-          index={4}
+          index={5}
         />
         <StatTile
           label="Leçons à valider"
@@ -95,7 +104,7 @@ export default async function ManagerOverviewPage() {
           hint={o.toValidateCount ? "Terminées sans résultat · voir l'agenda" : "Tout est à jour"}
           icon={ClipboardCheck}
           highlight={o.toValidateCount > 0}
-          index={5}
+          index={6}
         />
       </div>
 

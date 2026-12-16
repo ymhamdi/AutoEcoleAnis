@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarPlus,
+  CarFront,
   LayoutDashboard,
   Mail,
   Settings,
@@ -14,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { SteeringWheelIcon } from "@/components/dashboard/icons";
-import type { NavIconName, NavItem } from "@/lib/navigation";
+import type { NavBadges, NavIconName, NavItem } from "@/lib/navigation";
 import { pathInArea } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ const ICONS: Record<NavIconName, LucideIcon | typeof SteeringWheelIcon> = {
   "calendar-plus": CalendarPlus,
   steering: SteeringWheelIcon,
   students: Users,
+  vehicles: CarFront,
   appointments: CalendarCheck,
   mail: Mail,
   library: BookOpen,
@@ -37,7 +39,7 @@ function activeHref(items: NavItem[], pathname: string) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-export function SideNav({ items }: { items: NavItem[] }) {
+export function SideNav({ items, badges = {} }: { items: NavItem[]; badges?: NavBadges }) {
   const pathname = usePathname();
   const active = activeHref(items, pathname);
   const mainItems = items.filter((item) => !item.footer);
@@ -56,14 +58,14 @@ export function SideNav({ items }: { items: NavItem[] }) {
               key={item.href}
               className="relative after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-white/[0.06] last:after:hidden"
             >
-              <RailItem item={item} active={active === item.href} />
+              <RailItem item={item} active={active === item.href} badge={badges[item.href]} />
             </li>
           ))}
         </ul>
         <ul className="mt-auto border-t border-white/[0.06] pt-1">
           {footerItems.map((item) => (
             <li key={item.href}>
-              <RailItem item={item} active={active === item.href} />
+              <RailItem item={item} active={active === item.href} badge={badges[item.href]} />
             </li>
           ))}
         </ul>
@@ -77,7 +79,7 @@ export function SideNav({ items }: { items: NavItem[] }) {
         <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
           {items.map((item) => (
             <li key={item.href}>
-              <TabItem item={item} active={active === item.href} />
+              <TabItem item={item} active={active === item.href} badge={badges[item.href]} />
             </li>
           ))}
         </ul>
@@ -86,9 +88,27 @@ export function SideNav({ items }: { items: NavItem[] }) {
   );
 }
 
-type ItemProps = { item: NavItem; active: boolean };
+type ItemProps = { item: NavItem; active: boolean; badge?: NavBadges[string] };
 
-function RailItem({ item, active }: ItemProps) {
+/** Alert count on a nav item: red when something has already expired, amber otherwise. */
+function CountBadge({ badge, className }: { badge: NavBadges[string]; className: string }) {
+  if (badge.count === 0) return null;
+  return (
+    <span
+      title={badge.label}
+      className={cn(
+        "absolute grid min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold leading-[18px] tabular-nums ring-2 ring-canvas",
+        badge.critical ? "bg-red-600 text-white" : "bg-amber-400 text-black",
+        className,
+      )}
+    >
+      <span aria-hidden="true">{badge.count}</span>
+      <span className="sr-only">{badge.label}</span>
+    </span>
+  );
+}
+
+function RailItem({ item, active, badge }: ItemProps) {
   const Icon = ICONS[item.icon];
   const classes = cn(
     "group relative flex w-full flex-col items-center gap-2 px-2 py-5 text-center transition-colors duration-200",
@@ -128,6 +148,7 @@ function RailItem({ item, active }: ItemProps) {
       >
         {item.label}
       </span>
+      {badge && <CountBadge badge={badge} className="left-1/2 top-3 translate-x-2" />}
       {item.soon && (
         <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-zinc-400">Bientôt</span>
       )}
@@ -149,7 +170,7 @@ function RailItem({ item, active }: ItemProps) {
   );
 }
 
-function TabItem({ item, active }: ItemProps) {
+function TabItem({ item, active, badge }: ItemProps) {
   const Icon = ICONS[item.icon];
   const classes = cn(
     "relative flex w-full flex-col items-center gap-1 px-1 pb-2 pt-2.5 transition-colors duration-200",
@@ -170,6 +191,7 @@ function TabItem({ item, active }: ItemProps) {
       <span className={cn("max-w-full truncate text-[10px] font-medium", active && "text-white")}>
         {item.shortLabel}
       </span>
+      {badge && <CountBadge badge={badge} className="left-1/2 top-1 translate-x-1.5" />}
     </>
   );
 

@@ -153,6 +153,21 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       CREATE INDEX idx_appointments_vehicle    ON appointments(vehicle_id, starts_at);
     `,
   },
+  {
+    name: "vehicles-visite-assurance",
+    // Local date keys (YYYY-MM-DD). NULL = not recorded: existing vehicles keep
+    // NULL ("Non renseignée") until someone enters the real documents.
+    sql: /* sql */ `
+      ALTER TABLE vehicles ADD COLUMN derniere_visite TEXT;
+      ALTER TABLE vehicles ADD COLUMN prochaine_visite TEXT;
+      ALTER TABLE vehicles ADD COLUMN assurance_compagnie TEXT;
+      ALTER TABLE vehicles ADD COLUMN assurance_numero_police TEXT;
+      ALTER TABLE vehicles ADD COLUMN assurance_date_debut TEXT;
+      ALTER TABLE vehicles ADD COLUMN assurance_date_expiration TEXT;
+      ALTER TABLE vehicles ADD COLUMN assurance_montant_annuel_millimes INTEGER
+        CHECK (assurance_montant_annuel_millimes >= 0);
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */
