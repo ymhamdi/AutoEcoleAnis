@@ -1,169 +1,226 @@
+<div align="center">
+
 # Auto École Anis
 
-Management and scheduling web app for a Tunisian driving school. The interface is in French, amounts are in Tunisian dinars (DT), and times use the school's time zone (`Africa/Tunis`).
+### Trois examens. Un agenda. Aucun doublon.
 
-Training follows the three Tunisian phases, each with its own sessions and its own official exam:
+L'application de gestion d'une auto-école tunisienne : séances, examens, véhicules, paiements et paie des moniteurs, avec un espace pour chaque rôle.
 
-1. **Code**: theory (code de la route)
-2. **Parc**: closed-course manoeuvres
-3. **Conduite**: on-road driving
+**Conçue pour Auto École Anis**
 
-## Features
+[Démarrage rapide](#démarrage-rapide) · [Essayez en 5 minutes](#essayez-en-5-minutes) · [Limites](#limites-assumées) · [Documentation](#documentation)
 
-Each role signs in through its own space (`/login/gerant`, `/login/secretariat`, `/login/moniteur`, `/login/etudiant`).
+</div>
 
-| Role | What they can do |
+![Le secrétariat réserve une leçon à 10:00 : l'application refuse, car le moniteur et le véhicule sont déjà pris. À côté, le planning du moniteur sur son téléphone](assets/readme/hero.jpg)
+
+<div align="center">
+
+**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **372** vérifications automatiques · **0** service externe en marche
+
+<sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Toutes les captures montrent des données de démonstration.</sub>
+
+</div>
+
+---
+
+## Deux élèves. Un moniteur. Dix heures.
+
+Demain à 10:00, Thomas veut une leçon avec Karim, dans la Peugeot 208. Mais Léa a déjà Karim **et** la 208, de 10:00 à 12:00.
+
+### Imaginez maintenant la même semaine sur papier.
+
+- **Deux élèves** arrivent pour la même voiture.
+- **Une assurance** a expiré, et personne ne l'a vu.
+- **Un versement** n'a pas de reçu.
+- **Les heures du moniteur** se recomptent à la main en fin de mois.
+
+**Ici, la réservation est refusée avant d'exister, et le message nomme la séance qui gêne.**
+
+---
+
+## 01 · Trois phases. Trois examens.
+
+Code, Parc, Conduite : chaque phase a ses séances et son examen officiel. Le dossier montre où en est l'élève.
+
+<img src="assets/readme/dossier.jpg" width="100%" alt="Dossier d'une élève : statut des examens du code, du parc et de la conduite, puis ses séances et ses finances">
+
+Un examen est *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Échoué* ou *Absent*. On ne peut pas réserver un examen déjà réussi, ni deux fois le même.
+
+---
+
+## 02 · Un créneau. Réservé une fois.
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/readme/reservation-refusee.jpg" alt="Réservation de 10:00 refusée : moniteur et véhicule déjà pris par la leçon de Léa Bernard"><br><b>10:00 · refusé</b><br><sub>le moniteur et la voiture sont déjà pris</sub></td>
+<td width="50%" align="center"><img src="assets/readme/reservation-acceptee.jpg" alt="Agenda après l'enregistrement de la même leçon à 12:00"><br><b>12:00 · accepté</b><br><sub>même moniteur, même voiture, juste après</sub></td>
+</tr>
+</table>
+
+| Vérifié avant d'enregistrer | Règle |
 |---|---|
-| **Gérant** (direction) | Overview: active students, lessons this week, money collected and outstanding, instructor workload, upcoming exams, unpaid balances. Everything the secretariat can do. |
-| **Secrétariat** | Agenda by day and week, filterable by instructor. Book, edit and cancel appointments. Close finished sessions and record exam results ("À valider"). Students list and dossiers. |
-| **Moniteur** (instructor) | Weekly planning. Close their own lessons with feedback for the student, and record results of the exams they attend. Dossiers of their own students (without finances). |
-| **Étudiant** | Dashboard: progress, exam status per phase, next lesson, code test scores, payments. List of their appointments with instructor feedback. |
+| Élève, moniteur, véhicule | aucun des trois ne peut avoir deux séances en même temps |
+| Séance de Code | plusieurs élèves peuvent partager la même, avec un moniteur obligatoire |
+| Véhicule | de la catégorie de l'élève ; « Automatique » prend le premier libre |
 
-**Scheduling**
+---
 
-- Session types: code, parc and conduite sessions, plus the code, parc and conduite exams.
-- Double-booking of a student, an instructor or a vehicle is rejected, and the message names the session in the way. The check and the write run in one transaction. Several students can share one Code class (same instructor, same start and end). A Code class needs an instructor, so that its hours are paid.
-- Practical sessions (parc, conduite) use a vehicle of the student's licence category. "Automatique" books the first free one, preferring vehicles whose documents are valid that day. The adapted vehicle (série 247) serves category "B véhicule adapté".
-- If the vehicle's visite technique or assurance will have expired on the day of the session, the app asks for confirmation before saving.
-- An exam can't be booked for a phase already passed, or while another exam of that phase is planned.
+## 03 · Les papiers expirent. L'app prévient avant.
 
-**Vehicles** (`/vehicules`, gérant and secrétariat)
+<img src="assets/readme/vehicules.jpg" width="100%" alt="Page Véhicules : visite technique et assurance de chaque véhicule, avec les jours restants">
 
-- Visite technique and assurance of each vehicle, with days remaining and status: *Valide*, *À renouveler* (30 days or less), *Expirée* or *Non renseignée*. A document is still valid on its expiry day.
-- The menu badge counts the documents expired or to renew.
-- Add, edit and remove vehicles. A vehicle's category is locked once it has sessions, because it sets the instructor's rate.
-- Removing a vehicle keeps its sessions and fuel, and takes its insurance out of "Charges". It can be put back.
-- Fuel log: each fill-up records the litres, amount and odometer reading. L/100 km = litres / distance since the previous fill-up. The vehicle's kilometres and average come from the log.
-- Instructors record fill-ups from `/carburant` and see only their own. The office sees them all and cancels mistakes with a reason.
-- A reading below the previous one, a jump of more than 2,000 km or a fill-up already recorded asks for confirmation. No consumption is calculated when no distance was covered.
-- The "Charges" figure adds up the annual insurance amounts, plus the instructors' gross pay and the fuel bought since 1 January.
+Visite technique et assurance passent *À renouveler* à **30 jours** de l'échéance. Réserver une voiture dont les papiers auront expiré ce jour-là demande une confirmation.
 
-**Payments** (`/paiements`, gérant and secrétariat)
+Les pleins de carburant donnent le kilométrage et la consommation. Un relevé plus bas que le précédent est signalé.
 
-- Record a payment with its method (espèces, chèque, virement, carte). It gets the next receipt number of the year (`2026-0001`) and a printable receipt (A4 or 80 mm roll).
-- An amount above what the student owes asks for confirmation; the extra is kept as a credit (*Avoir*).
-- A payment recorded by mistake is cancelled with a reason. It stays visible but no longer counts, and its number is never reused.
-- Totals: forfaits, payments received, remaining and charges. The same buttons are in each student's dossier.
+---
 
-**Instructor payroll** (`/moniteurs`, gérant and secrétariat; each instructor sees their own in `/ma-paie`)
+## 04 · Chaque dinar a son reçu.
 
-- Hours per phase (Code, Parc, Conduite) from completed sessions. A group Code class counts once; exams aren't paid.
-- Rate per session: 8 DT/h for a category C, CE or D session, 7 DT/h otherwise (Code included).
-- Net = gross pay minus advances, never below 0. Advances above the month's pay carry over to the next one.
-- *Régler la paie* settles one calendar month, oldest first, and keeps a copy of its sessions, rates, advances and net. A settled month never changes: a session completed or an advance given for it afterwards goes into the next settlement.
-- Advances and settlements entered by mistake are cancelled with a reason and stay visible. Only an instructor's latest settlement can be cancelled.
+<img src="assets/readme/recu.jpg" width="100%" alt="Reçu numéroté affiché après l'enregistrement d'un paiement de 300 DT">
 
-**Staff accounts** (`/moniteurs/equipe`)
+Chaque paiement reçoit un numéro (`2026-0001`) et un reçu imprimable. Une erreur s'annule avec un motif : le paiement reste visible, et son numéro ne resservira jamais.
 
-- The gérant manages every account, the secrétariat only the instructors'.
-- A new account, or a lost password, gets a generated password shown once.
-- Removing someone signs them out and keeps their sessions. An instructor's unpaid pay stays in `/moniteurs`. The account can be put back.
-- An instructor or vehicle with upcoming sessions can't be removed: the sessions are listed, to reassign or cancel first.
-- Staff change their own password in `/mot-de-passe`. Students can't.
+---
 
-**Exams**
+## 05 · Des heures. Une paie.
 
-Each phase's status is derived from its exam history: *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Échoué* or *Absent*.
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/readme/paie-avant.jpg" alt="Paie de novembre d'un moniteur, à régler : heures, taux, avance et net à payer"><br><b>Avant</b><br><sub>heures, taux, avance, net</sub></td>
+<td width="50%" align="center"><img src="assets/readme/paie-apres.jpg" alt="La même paie une fois réglée"><br><b>Après</b><br><sub>le mois réglé ne change plus</sub></td>
+</tr>
+</table>
 
-**Student dossier** (`/etudiants/[id]`)
+| Règle | Valeur |
+|---|---|
+| Séances C, CE et D | 8 DT/h |
+| Autres séances, Code compris | 7 DT/h |
+| Séance de Code en groupe | comptée une fois |
+| Examens | non payés |
+| Avances au-delà du salaire | reportées sur la paie suivante |
 
-- Identity: category, CIN, phone, registration date.
-- Exam status per phase, with a link to book the next exam.
-- Sessions filtered by phase, showing the instructor.
-- Finances: forfait, paid, remaining, history.
-- Staff can edit the name, phone, CIN and category.
-- **New student** (`/etudiants/nouveau`, gérant and secrétariat): identity, category, registration date and forfait, typed for each student. With an e-mail, the app creates a login and shows its generated password once. Without one, the student has no login.
-- **Student access** (`/etudiants/[id]/acces`, gérant and secrétariat): add a login later, or replace a lost password. The old password and open sessions stop working.
-- The forfait can be changed with a reason. The old one stays in the history, marked cancelled.
+---
 
-**Licence categories**: B, B véhicule adapté, C (poids lourd), CE (semi-remorque), D (bus).
+## 06 · Quatre espaces. Un rôle chacun.
 
-## Getting started
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/readme/espace-gerant.jpg" alt="Espace gérant : élèves, leçons, encaissements, reste à encaisser et charges"><br><b>Gérant</b><br><sub>l'activité, l'argent, toute l'équipe</sub></td>
+<td width="50%" align="center"><img src="assets/readme/espace-secretariat.jpg" alt="Espace secrétariat : l'agenda"><br><b>Secrétariat</b><br><sub>agenda, dossiers, paiements, véhicules, moniteurs</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/readme/espace-moniteur.jpg" alt="Espace moniteur sur téléphone : planning, paie et carburant"><br><b>Moniteur</b><br><sub>son planning, ses élèves, sa paie, ses pleins</sub></td>
+<td align="center"><img src="assets/readme/espace-etudiant.jpg" alt="Espace étudiant : progression, examens, prochain cours et paiements"><br><b>Étudiant</b><br><sub>ses examens, ses séances, son solde</sub></td>
+</tr>
+</table>
 
-Requires **Node.js 22.13 or later**, tested with Node 24. The app uses the built-in `node:sqlite` module, so there is no database server to install.
+Chaque page vérifie le rôle **sur le serveur**. Un moniteur ne voit ni les finances des élèves, ni la paie des autres.
+
+---
+
+## 07 · Un processus. Un fichier.
+
+```mermaid
+flowchart LR
+  N["Navigateur<br/>4 espaces"] --> P["Pages Next.js<br/>rôle vérifié"]
+  N --> A["Actions serveur<br/>rôle et règles vérifiés"]
+  P --> Q["Lectures"]
+  A --> T["Contrôle + écriture<br/>une seule transaction"]
+  Q --> D[("SQLite<br/>data/anis.db")]
+  T --> D
+```
+
+Pas de serveur de base de données à installer : tout tient dans un fichier SQLite. Les mots de passe y sont hachés avec scrypt.
+
+---
+
+## Démarrage rapide
+
+Il faut **Node.js 22.13 ou plus récent** (testé avec Node 24 sur Windows 11).
 
 ```bash
+git clone https://github.com/ymhamdi/AutoEcoleAnis.git
+cd AutoEcoleAnis
 npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. On the first request, the app creates the database at `data/anis.db` and fills it with demo data. The demo dates are relative to today, so the agenda always has something to show.
+Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. Mot de passe de tous les comptes : **`demo1234`**.
 
-### Demo accounts
-
-All accounts use the password **`demo1234`**.
-
-| Space | Email |
+| Espace | E-mail |
 |---|---|
 | Gérant | `gerant@anis.local` |
 | Secrétariat | `secretariat@anis.local` |
-| Moniteur | `jean.perrin@anis.local`, `karim.belhadj@anis.local` |
-| Étudiant | `thomas.martin@anis.local` (or any other student in `lib/server/seed.ts`) |
+| Moniteur | `karim.belhadj@anis.local`, `jean.perrin@anis.local` |
+| Étudiant | `thomas.martin@anis.local` |
 
-### Scripts
+### Essayez en 5 minutes
 
-| Command | Purpose |
+À faire le jour où la base est créée.
+
+1. **Se faire refuser.** Au secrétariat, « Nouveau rendez-vous » : Thomas Martin, leçon de conduite, Karim Belhadj, Peugeot 208, demain à 10:00. Lire le message.
+2. **Corriger.** Mettre 12:00 et enregistrer.
+3. **Encaisser.** Dans « Paiements », enregistrer 300 DT pour Mehdi Gharbi. Le reçu s'ouvre.
+4. **Changer de rôle.** Se connecter en Thomas : la leçon de 12:00 est dans ses rendez-vous.
+5. **Voir l'ensemble.** Se connecter en gérant : l'encaissé du mois a augmenté.
+
+<details>
+<summary><b>Autres commandes</b></summary>
+
+| Commande | Rôle |
 |---|---|
-| `npm run dev` | Development server (Turbopack) |
-| `npm run build` / `npm start` | Production build and server |
-| `npm run typecheck` | TypeScript check |
-| `npm test` | Builds the app and checks it in a real browser (Edge on Windows, Chrome elsewhere). Each suite in `tests/` runs on its own temporary demo database. `npm test -- payroll` runs one suite. |
-| `npm run db:reset` | Delete the local database. It is recreated with fresh demo data on the next request. Stop the server first. |
+| `npm test` | compile l'app et lance les 372 vérifications dans Edge (Windows) ou Chrome |
+| `npm run typecheck` | vérifie les types |
+| `npm run build` puis `npm start` | version de production |
+| `npm run db:reset` | efface la base locale et repart de la démo (arrêter le serveur avant) |
 
-## Database
+</details>
 
-- **SQLite** file at `data/anis.db` (ignored by git). Set `DATABASE_PATH` to use another location.
-- The schema lives in `lib/server/db.ts`. The base schema is version 0. Later changes go in the `MIGRATIONS` array, one entry per version, tracked with `PRAGMA user_version`. They run automatically at startup, so existing databases are upgraded in place.
-- **The array is append-only:** never edit a migration that has already shipped. Add a new one instead.
-- Money is stored in **millimes** (1 DT = 1000) (`*_millimes` columns). In `payments`, negative amounts are charges (the forfait) and positive amounts are payments received.
-- Timestamps are stored as UTC ISO strings. Date keys (`YYYY-MM-DD`) and times (`HH:MM`) in the code are school-local. See `lib/dates.ts`.
+---
 
-## Project structure
+## Étiqueté honnêtement
 
+| Ce qu'on voit | Ce que c'est |
+|---|---|
+| Élèves, moniteurs, véhicules, montants | données de démonstration inventées |
+| Papiers, paiement et paie réglée des captures | saisis dans l'app pour ces images |
+| Refus, reçus, calculs de paie | le vrai fonctionnement de l'app |
+| Progression du code, scores, documents validés | remplis par la démo seulement, aucun écran ne les saisit |
+
+## Limites assumées
+
+- **En local seulement.** La connexion marche sur `localhost` ; ailleurs, il faut du HTTPS.
+- **L'ordre des phases n'est pas imposé** : on peut réserver une leçon de conduite avant d'avoir réussi le code.
+- **Les résultats d'examen sont saisis à la main** : l'app n'est reliée à aucun service officiel.
+- **Pas encore faits :** Messagerie, Paramètres, Bibliothèque, et le bouton « Pratiquer » de l'étudiant.
+- **Internet** est nécessaire pour l'installation et la compilation (police Google Fonts), plus ensuite.
+- **Tests** lancés sur Windows uniquement.
+
+## Crédits et usage de l'IA
+
+Next.js, React, Tailwind CSS, Lucide, TypeScript, Playwright et la police Plus Jakarta Sans. Le code, les tests et cette page ont été écrits avec l'aide de Claude Code. Les images sont des captures de l'application ; aucune n'est générée par IA.
+
+## Équipe
+
+**Youssef El Mhamdi** · conception et développement
+
+## Documentation
+
+- [docs/overview.md](docs/overview.md) : toutes les règles, la base de données et la structure du code (en anglais)
+- [docs/readme-facts.md](docs/readme-facts.md) : la source de chaque nombre (en anglais)
+- [tests/](tests/) : les 9 suites de tests
+
+## Organisation
+
+```text
+app/         pages : connexion et un dossier par écran
+components/  composants d'interface
+lib/         règles métier, dates, rôles
+lib/server/  base SQLite, sessions, lectures et actions
+tests/       tests dans un vrai navigateur
+docs/        documentation
 ```
-app/
-  login/[[...espace]]/        sign-in, one space per role
-  (app)/                      authenticated pages (shared shell)
-    gerant/                   gérant overview
-    agenda/                   agenda, new appointment, edit appointment
-    planning/                 instructor planning
-    etudiants/                students list, new student, dossier, dossier edit
-    moniteurs/, ma-paie/      instructor payroll, staff accounts, and each instructor's own pay
-    mot-de-passe/             staff members change their own password
-    paiements/                payments and receipts
-    vehicules/                vehicles, visite technique, assurance, fuel log
-    carburant/                fill-ups recorded by an instructor
-    etudiant/                 student dashboard and appointments
-components/
-  appointments/               appointment item, booking form, completion form
-  students/                   exam phases, dossier form
-  dashboard/                  student dashboard cards
-  shell/                      header and navigation
-  ui/                         buttons, cards, badges, form controls
-lib/
-  appointments.ts             phases, session kinds, statuses, exam results
-  categories.ts               licence categories
-  exams.ts                    exam status per phase (pure, shared)
-  dates.ts                    time-zone-aware date helpers and formatting
-  roles.ts, espaces.ts        roles, landing pages, allowed routes
-  server/
-    db.ts                     connection, schema, migrations
-    seed.ts                   demo data
-    session.ts                cookie sessions and role checks
-    queries/                  read models (agenda, staff, student, dossier)
-    actions/                  server actions (auth, appointments, students)
-proxy.ts                      redirects signed-out visitors to the right login page
-```
 
-Every page and server action checks the user's role on the server. `proxy.ts` only does an early redirect.
-
-> **Next.js 16:** this project uses Next.js 16, whose APIs and conventions differ from earlier versions. Read the bundled guides in `node_modules/next/dist/docs/` before changing framework-level code (see `AGENTS.md`).
-
-## Roadmap
-
-- **E-learning:** code lessons and a timed multiple-choice mock exam, with score history in the dossier.
-- **Reminders:** SMS or WhatsApp before sessions, exams and visite technique expiry.
-
-## License
-
-[MIT](LICENSE)
+Licence [MIT](LICENSE).
