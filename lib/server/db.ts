@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { seedDatabase } from "./seed";
 
-const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "anis.db");
+export const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "anis.db");
 
 // Base schema (version 0). Later changes go in MIGRATIONS below — never edit
 // this block, or existing databases and new ones would drift apart.
@@ -299,7 +299,10 @@ function migrate(conn: DatabaseSync) {
 
 const globalForDb = globalThis as unknown as { __anisDb?: DatabaseSync };
 
-/** Lazily opened singleton (survives dev hot reloads). Creates, migrates and seeds the DB on first use. */
+/**
+ * Lazily opened singleton (survives dev hot reloads). Creates, migrates and seeds the DB on first use.
+ * DEMO_DATA=off leaves it empty: the demo accounts share a known password and must never be online.
+ */
 export function db(): DatabaseSync {
   if (globalForDb.__anisDb) return globalForDb.__anisDb;
 
@@ -310,7 +313,7 @@ export function db(): DatabaseSync {
   migrate(conn);
 
   const { count } = conn.prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number };
-  if (count === 0) transaction(conn, () => seedDatabase(conn));
+  if (count === 0 && process.env.DEMO_DATA !== "off") transaction(conn, () => seedDatabase(conn));
 
   globalForDb.__anisDb = conn;
   return conn;

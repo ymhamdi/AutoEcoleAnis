@@ -8,7 +8,10 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
-    "db:reset": "node scripts/reset-db.mjs"
+    "db:reset": "node scripts/reset-db.mjs",
+    "ecole": "node scripts/ecole.mjs demarrer",
+    "ecole:compte": "node scripts/ecole.mjs compte",
+    "ecole:restaurer": "node scripts/ecole.mjs restaurer"
   },
   "dependencies": {
     "lucide-react": "^1.52.0",

@@ -15,6 +15,7 @@ import {
   WalletMinimal,
 } from "lucide-react";
 import { AppointmentItem } from "@/components/appointments/AppointmentItem";
+import { BackupCard } from "@/components/team/BackupCard";
 import { WorkloadChart } from "@/components/charts/WorkloadChart";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +25,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatTile } from "@/components/ui/StatTile";
 import { formatDayHeading } from "@/lib/dates";
+import { lastBackup } from "@/lib/server/backup";
 import { getDirectionOverview } from "@/lib/server/queries/staff";
 import { finTotalCharges } from "@/lib/server/queries/vehicles";
 import { requireRole } from "@/lib/server/session";
@@ -185,6 +187,8 @@ export default async function ManagerOverviewPage() {
           </Card>
         </div>
       </div>
+
+      <BackupCard last={lastBackup()} today={o.today} index={5} />
     </>
   );
 }

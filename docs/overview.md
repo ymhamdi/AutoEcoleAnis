@@ -112,6 +112,7 @@ All accounts use the password **`demo1234`**.
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Builds the app and checks it in a real browser (Edge on Windows, Chrome elsewhere). Each suite in `tests/` runs on its own temporary demo database. `npm test -- payroll` runs one suite. |
 | `npm run db:reset` | Delete the local database. It is recreated with fresh demo data on the next request. Stop the server first. |
+| `npm run ecole`, `ecole:compte`, `ecole:restaurer` | The school's own installation: see below. |
 
 ## Database
 
@@ -120,6 +121,17 @@ All accounts use the password **`demo1234`**.
 - **The array is append-only:** never edit a migration that has already shipped. Add a new one instead.
 - Money is stored in **millimes** (1 DT = 1000) (`*_millimes` columns). In `payments`, negative amounts are charges (the forfait) and positive amounts are payments received.
 - Timestamps are stored as UTC ISO strings. Date keys (`YYYY-MM-DD`) and times (`HH:MM`) in the code are school-local. See `lib/dates.ts`.
+
+## Running it for the school
+
+`docs/hebergement.md` is the step-by-step guide, in French. In short:
+
+- `npm run ecole` (`scripts/ecole.mjs`) starts the built app on `127.0.0.1:3080` with its own database, `data/ecole.db`. It sets `DEMO_DATA=off`, so an empty database is never filled with the demo accounts and their known password. Tailscale Funnel gives it an `https://` address.
+- `npm run ecole:compte` creates the gérant's account, or gives it a new password. It runs the app's own database and password code (`lib/server/*.ts`) through Node's type stripping.
+- `instrumentation.ts` makes a copy of the database at each start, before any upgrade, then one a day, into `BACKUP_DIR` (`data/sauvegardes`). The last 30 are kept. The gérant downloads a fresh copy from `/gerant/sauvegarde`.
+- `npm run ecole:restaurer` checks a copy, puts the current database aside and signs everyone out.
+- `scripts/ecole-windows.ps1` registers a Windows scheduled task: at startup, and every 5 minutes if the app isn't running.
+- Sign-in attempts are counted by the last address in `X-Forwarded-For`, the one the tunnel adds.
 
 ## Project structure
 
