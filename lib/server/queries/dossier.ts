@@ -3,12 +3,15 @@ import { isExamKind, phaseOf, PHASES, type Phase } from "@/lib/appointments";
 import type { LicenseCategory } from "@/lib/categories";
 import { minutesBetween } from "@/lib/dates";
 import { examProgress, type ExamProgress } from "@/lib/exams";
+import { codeProgress, type CodeTestDTO, type ReceivedDocuments } from "@/lib/progress";
 import type { AppointmentDTO, PaymentDTO, Transaction } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
 import { loginEmail } from "../password";
 import { listAppointments, listExamAttempts } from "./appointments";
 import { listPayments } from "./payments";
+import { averageScore, getReceivedDocuments, latestScores, listCodeTests } from "./progress";
+import { getStudentProfile } from "./student";
 
 export type StudentIdentity = {
   id: number;
@@ -20,7 +23,6 @@ export type StudentIdentity = {
   phone: string | null;
   cin: string | null;
   category: LicenseCategory;
-  codeProgress: number;
   hoursRequired: number;
   registeredAt: string | null;
 };
@@ -43,6 +45,11 @@ export type StudentDossier = {
   exams: ExamProgress;
   /** Completed training minutes per phase (sessions only, not exams). */
   minutesByPhase: Record<Phase, number>;
+  /** In %. */
+  codeProgress: number;
+  codeTests: CodeTestDTO[];
+  /** Null for viewers who may not see the paperwork. `counted`: what the student sees, kept from before the list existed. */
+  documents: { received: ReceivedDocuments; counted: number } | null;
   /** Every appointment, most recent first. */
   appointments: AppointmentDTO[];
   finances: StudentFinances | null;
@@ -56,7 +63,6 @@ type IdentityRow = {
   phone: string | null;
   cin: string | null;
   license: LicenseCategory | null;
-  code_progress: number | null;
   hours_required: number | null;
   registered_at: string | null;
 };
@@ -65,7 +71,7 @@ export function getStudentIdentity(studentId: number): StudentIdentity | null {
   const row = db()
     .prepare(
       `SELECT u.id, u.first_name, u.last_name, u.email, u.phone,
-              p.cin, p.license, p.code_progress, p.hours_required, p.registered_at
+              p.cin, p.license, p.hours_required, p.registered_at
          FROM users u LEFT JOIN student_profiles p ON p.user_id = u.id
         WHERE u.id = ? AND u.role = 'eleve' AND u.active = 1`,
     )
@@ -80,7 +86,6 @@ export function getStudentIdentity(studentId: number): StudentIdentity | null {
     phone: row.phone,
     cin: row.cin,
     category: row.license ?? "B",
-    codeProgress: row.code_progress ?? 0,
     hoursRequired: row.hours_required ?? 20,
     registeredAt: row.registered_at,
   };
@@ -124,7 +129,7 @@ export function getStudentFinances(studentId: number): StudentFinances {
 
 export function getStudentDossier(
   studentId: number,
-  options: { includeFinance: boolean; now?: Date },
+  options: { includeFinance: boolean; includeDocuments: boolean; now?: Date },
 ): StudentDossier | null {
   const student = getStudentIdentity(studentId);
   if (!student) return null;
@@ -137,10 +142,16 @@ export function getStudentDossier(
     }
   }
 
+  const exams = examProgress(listExamAttempts({ studentId }), options.now);
   return {
     student,
-    exams: examProgress(listExamAttempts({ studentId }), options.now),
+    exams,
     minutesByPhase,
+    codeProgress: codeProgress(averageScore(latestScores(studentId)), exams),
+    codeTests: listCodeTests(studentId),
+    documents: options.includeDocuments
+      ? { received: getReceivedDocuments(studentId), counted: getStudentProfile(studentId).documents_validated }
+      : null,
     appointments,
     finances: options.includeFinance ? getStudentFinances(studentId) : null,
   };

@@ -5,6 +5,8 @@ import { CalendarPlus, CalendarX2, CircleCheck, IdCard, KeyRound, Pencil, Phone 
 import { AppointmentItem } from "@/components/appointments/AppointmentItem";
 import { ForfaitButton, PaymentActions, PaymentModals, QuickPaymentButton } from "@/components/payments/PaymentModals";
 import { ExamPhaseTiles } from "@/components/students/ExamPhases";
+import { DocumentsCard, ProgressCard } from "@/components/students/Progress";
+import { ProgressModals } from "@/components/students/ProgressModals";
 import { CancelledBadge, CategoryBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -34,12 +36,12 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
 
   const studentId = /^\d+$/.test(id) ? Number(id) : null;
   const isInstructor = user.role === "instructeur";
-  // Instructors only see the students they teach; finances stay with the office.
+  // Instructors only see the students they teach; finances and paperwork stay with the office.
   if (!studentId || (isInstructor && !instructorTeachesStudent(user.id, studentId))) notFound();
-  const dossier = getStudentDossier(studentId, { includeFinance: !isInstructor });
+  const dossier = getStudentDossier(studentId, { includeFinance: !isInstructor, includeDocuments: !isInstructor });
   if (!dossier) notFound();
 
-  const { student: s, finances } = dossier;
+  const { student: s, finances, documents } = dossier;
   const canEdit = !isInstructor;
   const base = `/etudiants/${s.id}`;
   const phase = isPhase(query.phase) ? query.phase : null;
@@ -112,8 +114,25 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
         />
       </Card>
 
+      <div className="space-y-3">
+        <ProgressModals student={{ id: s.id, name: s.name }} documents={documents} today={toDateKey()}>
+          <div className={cn("grid gap-5 lg:gap-6", documents && "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start")}>
+            <ProgressCard
+              codeProgress={dossier.codeProgress}
+              codePassed={dossier.exams.code.status === "reussi"}
+              minutesDone={dossier.minutesByPhase.parc + dossier.minutesByPhase.conduite}
+              hoursRequired={s.hoursRequired}
+              tests={dossier.codeTests}
+              canCancel={canEdit}
+              index={1}
+            />
+            {documents && <DocumentsCard documents={documents} index={2} />}
+          </div>
+        </ProgressModals>
+      </div>
+
       <div className={cn("grid gap-5 lg:gap-6", finances && "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start")}>
-        <Card title="Séances et examens" index={1}>
+        <Card title="Séances et examens" index={3}>
           <div role="group" aria-label="Filtrer par phase" className="-mt-1 mb-4 flex flex-wrap gap-2">
             <FilterChip href={base} active={!phase}>
               Tout ({dossier.appointments.length})
@@ -151,7 +170,7 @@ export default async function StudentDossierPage({ params, searchParams }: Dossi
 function FinancesCard({ finances: f, studentId }: { finances: StudentFinances; studentId: number }) {
   const paidPercent = f.charged > 0 ? (f.paid / f.charged) * 100 : 0;
   return (
-    <Card title="Finances" index={2} action={<QuickPaymentButton studentId={studentId} />}>
+    <Card title="Finances" index={4} action={<QuickPaymentButton studentId={studentId} />}>
       <dl className="grid grid-cols-3 gap-3">
         <Amount label="Forfait" value={f.charged} />
         <Amount label="Payé" value={f.paid} />

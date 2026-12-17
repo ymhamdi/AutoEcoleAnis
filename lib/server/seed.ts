@@ -4,6 +4,7 @@ import type { AppointmentKind, AppointmentStatus, ExamResult } from "@/lib/appoi
 import { defaultLocation } from "@/lib/appointments";
 import { HEAVY_CATEGORIES, type LicenseCategory } from "@/lib/categories";
 import { addDays, toDateKey, zonedTimeToUtc } from "@/lib/dates";
+import { codeScore, STUDENT_DOCUMENTS } from "@/lib/progress";
 import type { Role } from "@/lib/roles";
 import { hashPasswordSync } from "./password";
 
@@ -38,33 +39,32 @@ const USERS: UserSeed[] = [
 type ProfileSeed = {
   category: LicenseCategory;
   cin: string;
-  codeProgress: number;
   hoursRequired: number;
   documents: number;
   registeredDaysAgo: number;
 };
 
 const PROFILES: Record<string, ProfileSeed> = {
-  thomas: { category: "B", cin: "09845123", codeProgress: 65, hoursRequired: 20, documents: 3, registeredDaysAgo: 60 },
-  yasmine: { category: "B", cin: "11203478", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 90 },
-  mehdi: { category: "B", cin: "07731562", codeProgress: 40, hoursRequired: 20, documents: 2, registeredDaysAgo: 20 },
-  ines: { category: "B", cin: "10458236", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 120 },
-  lea: { category: "B", cin: "12067391", codeProgress: 100, hoursRequired: 25, documents: 4, registeredDaysAgo: 45 },
-  youssef: { category: "B", cin: "13589024", codeProgress: 20, hoursRequired: 20, documents: 1, registeredDaysAgo: 7 },
-  sami: { category: "BH", cin: "08876145", codeProgress: 100, hoursRequired: 20, documents: 4, registeredDaysAgo: 40 },
-  hatem: { category: "C", cin: "06612907", codeProgress: 100, hoursRequired: 30, documents: 4, registeredDaysAgo: 45 },
+  thomas: { category: "B", cin: "09845123", hoursRequired: 20, documents: 3, registeredDaysAgo: 60 },
+  yasmine: { category: "B", cin: "11203478", hoursRequired: 20, documents: 4, registeredDaysAgo: 90 },
+  mehdi: { category: "B", cin: "07731562", hoursRequired: 20, documents: 2, registeredDaysAgo: 20 },
+  ines: { category: "B", cin: "10458236", hoursRequired: 20, documents: 4, registeredDaysAgo: 120 },
+  lea: { category: "B", cin: "12067391", hoursRequired: 25, documents: 4, registeredDaysAgo: 45 },
+  youssef: { category: "B", cin: "13589024", hoursRequired: 20, documents: 1, registeredDaysAgo: 7 },
+  sami: { category: "BH", cin: "08876145", hoursRequired: 20, documents: 4, registeredDaysAgo: 40 },
+  hatem: { category: "C", cin: "06612907", hoursRequired: 30, documents: 4, registeredDaysAgo: 45 },
 };
 
 const CODE_TESTS: Record<string, [number, number][]> = {
-  // [days ago, score]
-  thomas: [[30, 76], [21, 79], [12, 85], [4, 88]],
-  yasmine: [[75, 82], [68, 90], [62, 93]],
-  mehdi: [[12, 55], [3, 61]],
-  ines: [[95, 88], [85, 95], [78, 97]],
-  lea: [[44, 70], [42, 74], [41, 80]],
-  youssef: [[2, 48]],
-  sami: [[32, 84], [27, 91]],
-  hatem: [[26, 78], [22, 86]],
+  // [days ago, correct answers out of 30]
+  thomas: [[30, 23], [21, 24], [12, 25], [4, 26]],
+  yasmine: [[75, 25], [68, 27], [62, 28]],
+  mehdi: [[12, 17], [3, 18]],
+  ines: [[95, 26], [85, 28], [78, 29]],
+  lea: [[44, 21], [42, 22], [41, 24]],
+  youssef: [[2, 15]],
+  sami: [[32, 25], [27, 27]],
+  hatem: [[26, 23], [22, 26]],
 };
 
 // [student, label, amount DT, days ago]
@@ -195,11 +195,18 @@ export function seedDatabase(conn: DatabaseSync) {
   }
 
   const insertProfile = conn.prepare(
-    `INSERT INTO student_profiles (user_id, license, cin, code_progress, hours_required, documents_validated, registered_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO student_profiles (user_id, license, cin, hours_required, documents_validated, registered_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const insertDocument = conn.prepare(
+    "INSERT INTO student_documents (student_id, document, received_on, recorded_by, created_at) VALUES (?, ?, ?, ?, ?)",
   );
   for (const [key, p] of Object.entries(PROFILES)) {
-    insertProfile.run(ids[key]!, p.category, p.cin, p.codeProgress, p.hoursRequired, p.documents, daysAgoIso(p.registeredDaysAgo));
+    const registeredAt = daysAgoIso(p.registeredDaysAgo);
+    insertProfile.run(ids[key]!, p.category, p.cin, p.hoursRequired, p.documents, registeredAt);
+    for (const document of STUDENT_DOCUMENTS.slice(0, p.documents)) {
+      insertDocument.run(ids[key]!, document, addDays(today, -p.registeredDaysAgo), ids.sarra!, registeredAt);
+    }
   }
 
   const insertVehicle = conn.prepare(
@@ -211,9 +218,14 @@ export function seedDatabase(conn: DatabaseSync) {
     vehicles[key] = Number(insertVehicle.run(v.name, v.plate, serie, v.category, v.transmission, HEAVY_CATEGORIES.includes(v.category) ? "gasoil" : "essence").lastInsertRowid);
   }
 
-  const insertTest = conn.prepare("INSERT INTO code_tests (student_id, score, taken_at) VALUES (?, ?, ?)");
+  const insertTest = conn.prepare(
+    "INSERT INTO code_tests (student_id, score, correct_answers, taken_at, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  );
   for (const [key, tests] of Object.entries(CODE_TESTS)) {
-    for (const [daysAgo, score] of tests) insertTest.run(ids[key]!, score, daysAgoIso(daysAgo, "17:30"));
+    for (const [daysAgo, correct] of tests) {
+      const takenAt = daysAgoIso(daysAgo, "17:30");
+      insertTest.run(ids[key]!, codeScore(correct), correct, takenAt, ids.sarra!, takenAt);
+    }
   }
 
   const insertPayment = conn.prepare(

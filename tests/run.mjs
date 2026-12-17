@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
 const next = path.join(root, "node_modules", "next", "dist", "bin", "next");
-const SUITES = ["payments", "fleet", "schedule", "code-class", "payroll", "students", "access", "fuel", "team"];
+const SUITES = ["payments", "fleet", "schedule", "code-class", "payroll", "students", "access", "fuel", "team", "progress"];
 const AT_ONCE = 3;
 // A Thursday, 10:30 in Tunis. In the future on purpose: the browser drops cookies whose date has passed.
 const NOW = "2037-12-17T09:30:00.000Z";

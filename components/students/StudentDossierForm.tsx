@@ -14,6 +14,7 @@ export type StudentIdentityValues = {
   phone: string;
   cin: string;
   category: LicenseCategory;
+  hoursRequired: number;
 };
 
 type StudentDossierFormProps = {
@@ -60,9 +61,11 @@ export function StudentDossierForm({ initial, cancelHref }: StudentDossierFormPr
   );
 }
 
+const HOURS_HINT = "Parc et conduite, hors examens.";
+
 type IdentityFieldsProps = { initial?: StudentIdentityValues; errors: Partial<Record<StudentField, string>> };
 
-/** Name, CIN, phone and category, for the new student and edit forms. */
+/** Name, CIN, phone, category and required hours, for the new student and edit forms. */
 export function IdentityFields({ initial, errors }: IdentityFieldsProps) {
   return (
     <>
@@ -119,7 +122,6 @@ export function IdentityFields({ initial, errors }: IdentityFieldsProps) {
         label="Catégorie de permis"
         error={errors.category}
         hint="Détermine les véhicules proposés pour le parc et la conduite."
-        className="sm:col-span-2"
       >
         <Select
           name="category"
@@ -132,6 +134,18 @@ export function IdentityFields({ initial, errors }: IdentityFieldsProps) {
             </option>
           ))}
         </Select>
+      </Field>
+      <Field id="hoursRequired" label="Heures pratiques prévues" error={errors.hoursRequired} hint={HOURS_HINT}>
+        <input
+          name="hoursRequired"
+          defaultValue={initial?.hoursRequired ?? 20}
+          inputMode="numeric"
+          maxLength={3}
+          autoComplete="off"
+          required
+          className={cn(controlClasses, "tabular-nums")}
+          {...fieldAria("hoursRequired", errors.hoursRequired, HOURS_HINT)}
+        />
       </Field>
     </>
   );

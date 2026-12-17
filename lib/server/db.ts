@@ -256,6 +256,30 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       CREATE INDEX idx_fuel_logs_vehicle ON fuel_logs(vehicle_id, filled_on);
     `,
   },
+  {
+    name: "student-progress",
+    // Earlier tests keep their percentage, without correct answers. documents_validated becomes the
+    // number of rows below; a count saved before them stays until the list is filled in.
+    sql: /* sql */ `
+      ALTER TABLE code_tests ADD COLUMN correct_answers INTEGER CHECK (correct_answers BETWEEN 0 AND 30);
+      ALTER TABLE code_tests ADD COLUMN recorded_by INTEGER REFERENCES users(id);
+      ALTER TABLE code_tests ADD COLUMN created_at TEXT;
+      ALTER TABLE code_tests ADD COLUMN cancelled_at TEXT;
+      ALTER TABLE code_tests ADD COLUMN cancelled_by INTEGER REFERENCES users(id);
+      ALTER TABLE code_tests ADD COLUMN cancel_reason TEXT;
+      CREATE INDEX idx_code_tests_student ON code_tests(student_id, taken_at);
+
+      -- received_on is a local date key.
+      CREATE TABLE student_documents (
+        student_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        document    TEXT NOT NULL CHECK (document IN ('cin', 'photos', 'certificat_medical', 'demande')),
+        received_on TEXT NOT NULL,
+        recorded_by INTEGER REFERENCES users(id),
+        created_at  TEXT NOT NULL,
+        PRIMARY KEY (student_id, document)
+      );
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */

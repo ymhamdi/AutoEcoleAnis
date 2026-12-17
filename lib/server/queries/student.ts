@@ -1,23 +1,24 @@
 import "server-only";
 import { examProgress } from "@/lib/exams";
+import { codeProgress } from "@/lib/progress";
 import type { AppointmentDTO, DossierTile, Lesson, Transaction } from "@/lib/types";
 import { clampPercent } from "@/lib/utils";
 import { db } from "../db";
 import { listAppointments, listExamAttempts } from "./appointments";
+import { averageScore, latestScores } from "./progress";
 
 type ProfileRow = {
-  code_progress: number;
   hours_required: number;
   documents_validated: number;
   documents_required: number;
 };
 
-const DEFAULT_PROFILE: ProfileRow = { code_progress: 0, hours_required: 20, documents_validated: 0, documents_required: 4 };
+const DEFAULT_PROFILE: ProfileRow = { hours_required: 20, documents_validated: 0, documents_required: 4 };
 
 export function getStudentProfile(studentId: number): ProfileRow {
   const row = db()
     .prepare(
-      "SELECT code_progress, hours_required, documents_validated, documents_required FROM student_profiles WHERE user_id = ?",
+      "SELECT hours_required, documents_validated, documents_required FROM student_profiles WHERE user_id = ?",
     )
     .get(studentId) as ProfileRow | undefined;
   return row ? { ...row } : DEFAULT_PROFILE;
@@ -59,7 +60,10 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
   const profile = getStudentProfile(studentId);
   const minutesDone = drivingMinutesDone(studentId);
 
-  const code = clampPercent(profile.code_progress);
+  const exams = examProgress(listExamAttempts({ studentId }), now);
+  const scores = latestScores(studentId);
+  const average = averageScore(scores);
+  const code = codeProgress(average, exams);
   const conduite = clampPercent((minutesDone / (profile.hours_required * 60)) * 100);
 
   const [next] = listAppointments({
@@ -78,15 +82,6 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
         location: next.location,
       }
     : null;
-
-  const scores = (
-    conn.prepare("SELECT score FROM code_tests WHERE student_id = ? ORDER BY taken_at DESC LIMIT 4").all(studentId) as {
-      score: number;
-    }[]
-  )
-    .map((r) => r.score)
-    .reverse();
-  const averageScore = scores.length ? Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length) : 0;
 
   const transactions: Transaction[] = (
     conn
@@ -129,9 +124,9 @@ export function getStudentDashboard(studentId: number, now = new Date()) {
         { label: "Pratique", value: conduite, tone: "muted" as const },
       ],
     },
-    exams: examProgress(listExamAttempts({ studentId }), now),
+    exams,
     nextLesson,
-    codeTraining: { average: averageScore, scoreHistory: scores },
+    codeTraining: { average: Math.round(average ?? 0), scoreHistory: scores },
     dossier,
     payments: { transactions, balance: studentBalance(studentId) },
   };

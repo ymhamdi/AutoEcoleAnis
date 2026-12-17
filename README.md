@@ -21,7 +21,7 @@ L'application de gestion d'une auto-école tunisienne : séances, examens, véhi
 
 <div align="center">
 
-**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **372** vérifications automatiques · **0** service externe en marche
+**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **438** vérifications automatiques · **0** service externe en marche
 
 <sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Les animations sont montées à partir de vraies captures, avec des données de démonstration.</sub>
 
@@ -50,9 +50,11 @@ Code, Parc, Conduite : chaque phase a ses séances et son examen officiel.
 
 <img src="assets/readme/diagram-phases.svg" width="100%" alt="Schéma animé : une voiture passe trois étapes, Code, Parc et Conduite. Le feu est orange quand l'examen est programmé, vert quand il est réussi">
 
-Le dossier montre où en est l'élève.
+Le dossier montre où en est l'élève : ses examens, ses tests de code sur 30, ses heures de pratique et ses papiers.
 
-<img src="assets/readme/dossier.jpg" width="100%" alt="Dossier d'une élève : statut des examens du code, du parc et de la conduite, puis ses séances et ses finances">
+<img src="assets/readme/dossier.jpg" width="100%" alt="Dossier d'une élève : statut des examens du code, du parc et de la conduite, puis sa progression, ses tests de code et les documents reçus">
+
+La progression du code est la moyenne des **4** derniers tests. Elle passe à 100 % quand l'examen est réussi.
 
 Un examen est *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Échoué* ou *Absent*. On ne peut pas réserver un examen déjà réussi, ni deux fois le même.
 
@@ -191,7 +193,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 
 | Commande | Rôle |
 |---|---|
-| `npm test` | compile l'app et lance les 372 vérifications dans Edge (Windows) ou Chrome |
+| `npm test` | compile l'app et lance les 438 vérifications dans Edge (Windows) ou Chrome |
 | `npm run typecheck` | vérifie les types |
 | `npm run build` puis `npm start` | version de production |
 | `npm run db:reset` | efface la base locale et repart de la démo (arrêter le serveur avant) |
@@ -207,7 +209,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 | Élèves, moniteurs, véhicules, montants | données de démonstration inventées |
 | Papiers, paiement et paie réglée des captures | saisis dans l'app pour ces images |
 | Refus, reçus, calculs de paie | le vrai fonctionnement de l'app |
-| Progression du code, scores, documents validés | remplis par la démo seulement, aucun écran ne les saisit |
+| Scores, heures et documents des captures | remplis par la démo ; l'auto-école les saisit dans le dossier |
 
 ## Limites assumées
 
@@ -230,7 +232,7 @@ Next.js, React, Tailwind CSS, Lucide, TypeScript, Playwright et la police Plus J
 
 - [docs/overview.md](docs/overview.md) : toutes les règles, la base de données et la structure du code (en anglais)
 - [docs/readme-facts.md](docs/readme-facts.md) : la source de chaque nombre (en anglais)
-- [tests/](tests/) : les 9 suites de tests
+- [tests/](tests/) : les 10 suites de tests
 
 ## Organisation
 

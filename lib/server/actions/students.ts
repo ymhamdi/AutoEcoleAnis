@@ -12,7 +12,7 @@ import { getStudentIdentity } from "../queries/dossier";
 import { clearLoginFailuresFor } from "../rate-limit";
 import { requireRole } from "../session";
 
-export type StudentField = "firstName" | "lastName" | "phone" | "cin" | "category";
+export type StudentField = "firstName" | "lastName" | "phone" | "cin" | "category" | "hoursRequired";
 
 export type StudentFormState =
   | {
@@ -30,6 +30,8 @@ function readIdentity(formData: FormData, id: number | null) {
   const phone = parsePhone(text(formData.get("phone")));
   const cin = text(formData.get("cin")).replace(/\s/g, "");
   const category = formData.get("category");
+  const hoursText = text(formData.get("hoursRequired"));
+  const hoursRequired = /^\d{1,3}$/.test(hoursText) ? Number(hoursText) : 0;
 
   const fieldErrors: Partial<Record<StudentField, string>> = {};
   if (!firstName) fieldErrors.firstName = "Le prénom est obligatoire.";
@@ -38,13 +40,14 @@ function readIdentity(formData: FormData, id: number | null) {
   if (phone === null) fieldErrors.phone = "8 chiffres, par exemple 98 412 309.";
   if (cin && !/^\d{8}$/.test(cin)) fieldErrors.cin = "Le numéro de CIN compte 8 chiffres.";
   if (!isCategory(category)) fieldErrors.category = "Choisissez une catégorie.";
+  if (hoursRequired < 1 || hoursRequired > 300) fieldErrors.hoursRequired = "Nombre d'heures entier, entre 1 et 300.";
 
   if (!fieldErrors.cin && cin) {
     const taken = db().prepare("SELECT user_id FROM student_profiles WHERE cin = ? AND user_id IS NOT ?").get(cin, id);
     if (taken) fieldErrors.cin = "Ce numéro de CIN est déjà utilisé par un autre élève.";
   }
 
-  return { firstName, lastName, phone, cin, category, fieldErrors };
+  return { firstName, lastName, phone, cin, category, hoursRequired, fieldErrors };
 }
 
 export type NewStudentField = StudentField | "registeredAt" | "forfait" | "email";
@@ -68,7 +71,7 @@ export async function createStudent(_prev: NewStudentState, formData: FormData):
   const passwordHash = password ? await hashPassword(password) : NO_LOGIN_HASH;
 
   const identity = readIdentity(formData, null);
-  const { firstName, lastName, phone, cin, category } = identity;
+  const { firstName, lastName, phone, cin, category, hoursRequired } = identity;
   const fieldErrors: Partial<Record<NewStudentField, string>> = identity.fieldErrors;
   const forfait = parseDinars(text(formData.get("forfait")));
   const date = text(formData.get("registeredAt"));
@@ -97,8 +100,8 @@ export async function createStudent(_prev: NewStudentState, formData: FormData):
         .run(email || noLoginEmail(), passwordHash, firstName, lastName, phone || null).lastInsertRowid,
     );
     conn
-      .prepare("INSERT INTO student_profiles (user_id, license, cin, registered_at) VALUES (?, ?, ?, ?)")
-      .run(studentId, category, cin || null, registeredAt);
+      .prepare("INSERT INTO student_profiles (user_id, license, cin, hours_required, registered_at) VALUES (?, ?, ?, ?, ?)")
+      .run(studentId, category, cin || null, hoursRequired, registeredAt);
     // The ledger holds charges as negative amounts.
     conn
       .prepare("INSERT INTO payments (student_id, label, amount_millimes, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?)")
@@ -142,7 +145,7 @@ export async function saveStudentAccess(_prev: StudentAccessState, formData: For
   return { created: { email, password } };
 }
 
-/** Secretariat / gérant edit a student's identity and licence category. */
+/** Secretariat / gérant edit a student's identity, licence category and required hours. */
 export async function updateStudentDossier(_prev: StudentFormState, formData: FormData): Promise<StudentFormState> {
   await requireRole("secretariat", "direction");
 
@@ -150,7 +153,7 @@ export async function updateStudentDossier(_prev: StudentFormState, formData: Fo
   const student = Number.isInteger(id) && id > 0 ? getStudentIdentity(id) : null;
   if (!student) return { error: "Cet élève n'existe plus." };
 
-  const { firstName, lastName, phone, cin, category, fieldErrors } = readIdentity(formData, id);
+  const { firstName, lastName, phone, cin, category, hoursRequired, fieldErrors } = readIdentity(formData, id);
 
   // Planned practical sessions are booked on vehicles of the current category.
   if (!fieldErrors.category && category !== student.category) {
@@ -175,12 +178,12 @@ export async function updateStudentDossier(_prev: StudentFormState, formData: Fo
   transaction(conn, () => {
     conn.prepare("UPDATE users SET first_name = ?, last_name = ?, phone = ? WHERE id = ?").run(firstName, lastName, phone || null, id);
     const updated = conn
-      .prepare("UPDATE student_profiles SET license = ?, cin = ? WHERE user_id = ?")
-      .run(category as string, cin || null, id);
+      .prepare("UPDATE student_profiles SET license = ?, cin = ?, hours_required = ? WHERE user_id = ?")
+      .run(category as string, cin || null, hoursRequired, id);
     if (updated.changes === 0) {
       conn
-        .prepare("INSERT INTO student_profiles (user_id, license, cin, registered_at) VALUES (?, ?, ?, ?)")
-        .run(id, category as string, cin || null, new Date().toISOString());
+        .prepare("INSERT INTO student_profiles (user_id, license, cin, hours_required, registered_at) VALUES (?, ?, ?, ?, ?)")
+        .run(id, category as string, cin || null, hoursRequired, new Date().toISOString());
     }
   });
 

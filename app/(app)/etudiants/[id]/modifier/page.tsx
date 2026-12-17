@@ -26,6 +26,7 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
             phone: student.phone ?? "",
             cin: student.cin ?? "",
             category: student.category,
+            hoursRequired: student.hoursRequired,
           }}
           cancelHref={`/etudiants/${student.id}`}
         />

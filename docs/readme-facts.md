@@ -1,6 +1,6 @@
 # README facts
 
-Every number or claim in the README comes from this table. Checked on 17 December 2026 at commit `230a539`, in a fresh clone on Windows 11 with Node 24.22.1.
+Every number or claim in the README comes from this table. Checked on 17 December 2026 at commit `230a539`, in a fresh clone on Windows 11 with Node 24.22.1. The counts of pages, actions, tables, upgrades and tests were taken again the same day, after student progress was added.
 
 "Demo database" means the one the app creates on first start, from `lib/server/seed.ts`.
 
@@ -15,9 +15,9 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | Licence categories | 5: B, B véhicule adapté, C, CE, D | `lib/categories.ts` |
 | Pages | 25, of which 23 need a signed-in user | `git ls-files \| grep page.tsx` |
 | Role check on the server | all 23 signed-in pages | `requireRole` in each `app/(app)/**/page.tsx` |
-| Server actions | 28. All check the role, except sign-in and sign-out | `lib/server/actions/*.ts` |
-| Tables | 11 | demo database, `sqlite_master` |
-| Schema upgrades | 5, applied at startup | `lib/server/db.ts`, `MIGRATIONS` |
+| Server actions | 31. All check the role, except sign-in and sign-out | `lib/server/actions/*.ts` |
+| Tables | 12 | demo database, `sqlite_master` |
+| Schema upgrades | 6, applied at startup | `lib/server/db.ts`, `MIGRATIONS` |
 | Interface language, currency, time zone | French, DT, `Africa/Tunis` | `lib/dates.ts`, `lib/utils.ts` |
 
 ## Rules
@@ -32,6 +32,9 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | Exams | not paid | `lib/payroll.ts` |
 | Net pay | never below 0, the rest of the advances carries over | `lib/payroll.ts`, `netAfterDeductions` |
 | Receipt numbers | one series per year (`2026-0001`), never reused | `lib/server/actions/payments.ts`; unique index in `db.ts` |
+| Code practice tests | correct answers out of 30, typed by the office or by the student's instructor | `lib/progress.ts`, `CODE_TEST_QUESTIONS`; `saveCodeTest` |
+| Code progress | average of the last 4 tests, 100 % once the Code exam is passed | `lib/progress.ts`, `codeProgress` |
+| Documents in a student's file | 4, ticked by the office with the date received | `lib/progress.ts`, `STUDENT_DOCUMENTS` |
 | Odometer warning | lower than the last reading, or more than 2,000 km above it | `lib/fuel.ts`, `MAX_USUAL_DISTANCE_KM` |
 | Sign-in attempts | 5 failures, then blocked for up to 15 minutes | `lib/server/rate-limit.ts` |
 | Open session | 7 days | `lib/auth-constants.ts`, `SESSION_TTL_MS` |
@@ -61,7 +64,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | `npm run db:reset` | works once the server is stopped. Otherwise it changes nothing and says so | run in the clone, both cases |
 | Addresses the browser contacts | `localhost` only | requests recorded on 12 pages, 4 roles |
 | Internet needed | for `npm install`, and for the font that Next.js downloads when it builds | `app/layout.tsx`, `next/font/google` |
-| Automated checks | 372 in 9 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
+| Automated checks | 438 in 10 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
 | Direct dependencies | 5, plus 8 for development | `package.json` |
 | Node.js | 22.13 or later according to the old README. Only Node 24 was tested | `node -v` |
 
@@ -69,8 +72,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 
 | Fact | Source |
 |---|---|
-| People, vehicles, payments and scores are invented demo data | `lib/server/seed.ts` |
-| Code progress, Code test scores, required hours and validated documents can't be entered in the app: only the demo data fills them | the only writes are in `lib/server/seed.ts` |
+| People, vehicles, payments, scores, hours and documents are invented demo data | `lib/server/seed.ts` |
 | The order of the phases isn't enforced: a driving lesson can be booked before the Code exam is passed | `saveAppointment` has no such check; Thomas Martin in the demo data |
 | Sign-in works on `localhost` only, unless the app is served over HTTPS | tested on 16 December; `lib/server/session.ts`, `secure` cookie |
 | The sign-in limit is kept in memory: it resets when the server restarts | `lib/server/rate-limit.ts` |

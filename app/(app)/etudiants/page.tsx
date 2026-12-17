@@ -193,7 +193,7 @@ function CodeProgress({ student: s }: { student: StudentRow }) {
       <p className="mb-1.5 flex justify-between gap-2 text-xs">
         <span className="text-zinc-500 md:sr-only">Code</span>
         <span className="font-semibold text-zinc-200 tabular-nums">{s.codeProgress} %</span>
-        {s.lastScore != null && <span className="text-zinc-500 tabular-nums">test {s.lastScore}</span>}
+        {s.lastScore != null && <span className="text-zinc-500 tabular-nums">test {s.lastScore} %</span>}
       </p>
       <Meter value={s.codeProgress} label={`Progression au code de ${s.name}`} />
     </div>

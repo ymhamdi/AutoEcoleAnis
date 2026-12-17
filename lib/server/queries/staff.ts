@@ -2,6 +2,7 @@ import "server-only";
 import { CATEGORY_LABELS, type LicenseCategory } from "@/lib/categories";
 import { addDays, minutesBetween, startOfWeek, toDateKey, utcRange } from "@/lib/dates";
 import { examProgress, type ExamProgress } from "@/lib/exams";
+import { codeProgress, RECENT_TESTS } from "@/lib/progress";
 import type { AppointmentDTO } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db } from "../db";
@@ -60,8 +61,10 @@ export function getDirectionOverview(now = new Date()) {
 
   const { averageScore } = conn
     .prepare(
-      `SELECT AVG(score) AS averageScore FROM code_tests t
-        WHERE taken_at = (SELECT MAX(taken_at) FROM code_tests WHERE student_id = t.student_id)`,
+      `SELECT AVG(score) AS averageScore
+         FROM (SELECT score, ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY taken_at DESC, id DESC) AS rank
+                 FROM code_tests WHERE cancelled_at IS NULL)
+        WHERE rank = 1`,
     )
     .get() as { averageScore: number | null };
 
@@ -160,7 +163,6 @@ export function listStudentsDirectory(options: {
     .prepare(
       `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, p.cin,
               COALESCE(p.license, 'B') AS category,
-              COALESCE(p.code_progress, 0) AS code_progress,
               COALESCE(p.hours_required, 20) AS hours_required,
               (SELECT COALESCE(SUM((julianday(a.ends_at) - julianday(a.starts_at)) * 1440), 0)
                  FROM appointments a
@@ -168,7 +170,10 @@ export function listStudentsDirectory(options: {
               (SELECT MIN(a.starts_at) FROM appointments a
                 WHERE a.student_id = u.id AND a.status = 'planifie' AND a.starts_at >= :now) AS next_at,
               (SELECT COALESCE(SUM(amount_millimes), 0) FROM payments WHERE student_id = u.id AND cancelled_at IS NULL) AS balance,
-              (SELECT score FROM code_tests WHERE student_id = u.id ORDER BY taken_at DESC LIMIT 1) AS last_score
+              (SELECT score FROM code_tests WHERE student_id = u.id AND cancelled_at IS NULL
+                ORDER BY taken_at DESC, id DESC LIMIT 1) AS last_score,
+              (SELECT AVG(score) FROM (SELECT score FROM code_tests WHERE student_id = u.id AND cancelled_at IS NULL
+                ORDER BY taken_at DESC, id DESC LIMIT ${RECENT_TESTS})) AS average_score
          FROM users u
          LEFT JOIN student_profiles p ON p.user_id = u.id
         WHERE u.role = 'eleve' AND u.active = 1
@@ -184,18 +189,19 @@ export function listStudentsDirectory(options: {
     phone: string | null;
     cin: string | null;
     category: LicenseCategory;
-    code_progress: number;
     hours_required: number;
     minutes_done: number;
     next_at: string | null;
     balance: number;
     last_score: number | null;
+    average_score: number | null;
   }[];
 
   const needle = options.query ? normalize(options.query.trim()) : "";
   const attemptsByStudent = Map.groupBy(listExamAttempts(), (a) => a.studentId);
 
   return rows
+    .map((r) => ({ ...r, exams: examProgress(attemptsByStudent.get(r.id) ?? [], now) }))
     .map((r) => ({
       id: r.id,
       name: fullName(r.first_name, r.last_name),
@@ -203,12 +209,12 @@ export function listStudentsDirectory(options: {
       phone: r.phone,
       cin: r.cin,
       category: r.category,
-      codeProgress: r.code_progress,
+      codeProgress: codeProgress(r.average_score, r.exams),
       lastScore: r.last_score,
       minutesDone: Math.round(r.minutes_done),
       hoursRequired: r.hours_required,
       nextAppointment: r.next_at,
-      exams: examProgress(attemptsByStudent.get(r.id) ?? [], now),
+      exams: r.exams,
       balance: options.includeFinance ? r.balance / 1000 : null,
     }))
     .filter((s) => {

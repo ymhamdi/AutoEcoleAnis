@@ -16,7 +16,7 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 |---|---|
 | **Gérant** (direction) | Overview: active students, lessons this week, money collected and outstanding, instructor workload, upcoming exams, unpaid balances. Everything the secretariat can do. |
 | **Secrétariat** | Agenda by day and week, filterable by instructor. Book, edit and cancel appointments. Close finished sessions and record exam results ("À valider"). Students list and dossiers. |
-| **Moniteur** (instructor) | Weekly planning. Close their own lessons with feedback for the student, and record results of the exams they attend. Dossiers of their own students (without finances). |
+| **Moniteur** (instructor) | Weekly planning. Close their own lessons with feedback for the student, and record results of the exams they attend. Dossiers of their own students (without finances or documents), where they can add Code test scores. |
 | **Étudiant** | Dashboard: progress, exam status per phase, next lesson, code test scores, payments. List of their appointments with instructor feedback. |
 
 **Scheduling**
@@ -71,7 +71,10 @@ Each phase's status is derived from its exam history: *En attente*, *Programmé*
 - Exam status per phase, with a link to book the next exam.
 - Sessions filtered by phase, showing the instructor.
 - Finances: forfait, paid, remaining, history.
-- Staff can edit the name, phone, CIN and category.
+- Code practice tests, typed as correct answers out of 30. Code progress is the average of the last 4, and 100 % once the Code exam is passed. A test entered by mistake is cancelled with a reason, by the office only.
+- Practical progress: completed Parc and Conduite hours out of the hours required for the student (20 unless changed).
+- Documents received, each with its date: copy of the CIN, identity photos, medical certificate, signed application form. Office only. A count saved before this list existed is kept until the list is filled in.
+- Staff can edit the name, phone, CIN, category and required hours.
 - **New student** (`/etudiants/nouveau`, gérant and secrétariat): identity, category, registration date and forfait, typed for each student. With an e-mail, the app creates a login and shows its generated password once. Without one, the student has no login.
 - **Student access** (`/etudiants/[id]/acces`, gérant and secrétariat): add a login later, or replace a lost password. The old password and open sessions stop working.
 - The forfait can be changed with a reason. The old one stays in the history, marked cancelled.
