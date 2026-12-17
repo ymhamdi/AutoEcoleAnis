@@ -46,6 +46,8 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | Appointments | 54 | `appointments` |
 | Payments received | 10, for 9,370 DT | `payments`, positive amounts |
 | Vehicle documents, fill-ups, settled months | 0: entered by hand for the screenshots | `vehicles`, `fuel_logs`, `payroll_settlements` |
+| Dashboard before and after one 300 DT payment for Mehdi Gharbi | collected this month 1,200 → 1,500 DT; left to collect 3,730 → 3,430 DT. No other figure card changes | captured in the browser on the demo database, 17 December 2026 |
+| The same lesson at 12:00 | accepted: Karim Belhadj and the Peugeot 208 are free again | booked in the browser on the demo database |
 | The booking conflict in the story | Thomas Martin with Karim Belhadj and the Peugeot 208, the day after the database is created, 10:00. Refused: both are with Léa Bernard from 10:00 to 12:00 | seen in the browser on the demo database |
 
 ## Running it

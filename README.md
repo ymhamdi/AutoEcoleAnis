@@ -12,13 +12,18 @@ L'application de gestion d'une auto-école tunisienne : séances, examens, véhi
 
 </div>
 
-![Le secrétariat réserve une leçon à 10:00 : l'application refuse, car le moniteur et le véhicule sont déjà pris. À côté, le planning du moniteur sur son téléphone](assets/readme/hero.jpg)
+<p align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/hero.jpg">
+  <img src="assets/readme/tableau-de-bord-route.gif" width="88%" alt="Animation, vue du conducteur : le volant est le logo de l'auto-école, et les écrans du secrétariat, du moniteur, de l'étudiant et du gérant défilent comme des panneaux au bord de la route">
+</picture>
+</p>
 
 <div align="center">
 
 **4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **372** vérifications automatiques · **0** service externe en marche
 
-<sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Toutes les captures montrent des données de démonstration.</sub>
+<sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Les animations sont montées à partir de vraies captures, avec des données de démonstration.</sub>
 
 </div>
 
@@ -41,7 +46,11 @@ Demain à 10:00, Thomas veut une leçon avec Karim, dans la Peugeot 208. Mais L�
 
 ## 01 · Trois phases. Trois examens.
 
-Code, Parc, Conduite : chaque phase a ses séances et son examen officiel. Le dossier montre où en est l'élève.
+Code, Parc, Conduite : chaque phase a ses séances et son examen officiel.
+
+<img src="assets/readme/diagram-phases.svg" width="100%" alt="Schéma animé : une voiture passe trois étapes, Code, Parc et Conduite. Le feu est orange quand l'examen est programmé, vert quand il est réussi">
+
+Le dossier montre où en est l'élève.
 
 <img src="assets/readme/dossier.jpg" width="100%" alt="Dossier d'une élève : statut des examens du code, du parc et de la conduite, puis ses séances et ses finances">
 
@@ -57,6 +66,8 @@ Un examen est *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Éc
 <td width="50%" align="center"><img src="assets/readme/reservation-acceptee.jpg" alt="Agenda après l'enregistrement de la même leçon à 12:00"><br><b>12:00 · accepté</b><br><sub>même moniteur, même voiture, juste après</sub></td>
 </tr>
 </table>
+
+<img src="assets/readme/diagram-reservation.svg" width="100%" alt="Schéma animé : la leçon demandée à 10:00 est refusée, car le moniteur et le véhicule sont pris ; à 12:00, l'élève, le moniteur et le véhicule sont libres, elle est enregistrée">
 
 | Vérifié avant d'enregistrer | Règle |
 |---|---|
@@ -81,6 +92,15 @@ Les pleins de carburant donnent le kilométrage et la consommation. Un relevé p
 <img src="assets/readme/recu.jpg" width="100%" alt="Reçu numéroté affiché après l'enregistrement d'un paiement de 300 DT">
 
 Chaque paiement reçoit un numéro (`2026-0001`) et un reçu imprimable. Une erreur s'annule avec un motif : le paiement reste visible, et son numéro ne resservira jamais.
+
+### Et le tableau de bord suit.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/espace-gerant.jpg">
+  <img src="assets/readme/tableau-de-bord-vivant.gif" width="100%" alt="Animation : les cartes du tableau de bord du gérant se détachent, un reçu de 300 DT arrive, l'encaissé du mois passe de 1 200 à 1 500 DT et le reste à encaisser de 3 730 à 3 430 DT">
+</picture>
+
+<sub>300 DT encaissés pour Mehdi Gharbi. Encaissé ce mois : 1 200 → **1 500 DT**. Reste à encaisser : 3 730 → **3 430 DT**. Les chiffres viennent de deux captures, avant et après le paiement.</sub>
 
 ---
 
@@ -200,7 +220,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 
 ## Crédits et usage de l'IA
 
-Next.js, React, Tailwind CSS, Lucide, TypeScript, Playwright et la police Plus Jakarta Sans. Le code, les tests et cette page ont été écrits avec l'aide de Claude Code. Les images sont des captures de l'application ; aucune n'est générée par IA.
+Next.js, React, Tailwind CSS, Lucide, TypeScript, Playwright et la police Plus Jakarta Sans. Le code, les tests et cette page ont été écrits avec l'aide de Claude Code. Les images sont de vraies captures de l'application. Les animations et les deux schémas sont dessinés en code, à partir de ces captures et des règles de l'app.
 
 ## Équipe
 
