@@ -28,7 +28,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (!espace) return { error: "Choisissez votre espace de connexion." };
   if (!email || !password) return { error: "Saisissez votre adresse e-mail et votre mot de passe." };
 
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  // The web server or tunnel in front of the app writes the visitor's address last. Anything before it was sent by the visitor.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
   const limiterKey = `${ip}|${email}`;
   if (isLoginBlocked(limiterKey)) {
     return { error: "Trop de tentatives. Réessayez dans 15 minutes." };

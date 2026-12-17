@@ -18,6 +18,8 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | Server actions | 31. All check the role, except sign-in and sign-out | `lib/server/actions/*.ts` |
 | Tables | 12 | demo database, `sqlite_master` |
 | Schema upgrades | 6, applied at startup | `lib/server/db.ts`, `MIGRATIONS` |
+| Online setup | the school's own computer, empty database, reached through Tailscale Funnel; the app listens on 127.0.0.1:3080 only | `scripts/ecole.mjs`, `docs/hebergement.md` |
+| Daily copies | one a day and one at each start; the last 30 are kept | `lib/server/backup.ts`, `DAYS_KEPT` |
 | Interface language, currency, time zone | French, DT, `Africa/Tunis` | `lib/dates.ts`, `lib/utils.ts` |
 
 ## Rules
@@ -64,7 +66,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | `npm run db:reset` | works once the server is stopped. Otherwise it changes nothing and says so | run in the clone, both cases |
 | Addresses the browser contacts | `localhost` only | requests recorded on 12 pages, 4 roles |
 | Internet needed | for `npm install`, and for the font that Next.js downloads when it builds | `app/layout.tsx`, `next/font/google` |
-| Automated checks | 438 in 10 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
+| Automated checks | 493 in 11 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
 | Direct dependencies | 5, plus 8 for development | `package.json` |
 | Node.js | 22.13 or later according to the old README. Only Node 24 was tested | `node -v` |
 
@@ -74,7 +76,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 |---|---|
 | People, vehicles, payments, scores, hours and documents are invented demo data | `lib/server/seed.ts` |
 | The order of the phases isn't enforced: a driving lesson can be booked before the Code exam is passed | `saveAppointment` has no such check; Thomas Martin in the demo data |
-| Sign-in works on `localhost` only, unless the app is served over HTTPS | tested on 16 December; `lib/server/session.ts`, `secure` cookie |
+| Sign-in works on `localhost` only, unless the app is served over HTTPS | tested on 16 December; `lib/server/session.ts`, `secure` cookie. Over HTTPS through a stand-in for the tunnel: tested on 17 December, phone-sized Edge |
 | The sign-in limit is kept in memory: it resets when the server restarts | `lib/server/rate-limit.ts` |
 | Messagerie, Paramètres and Bibliothèque are marked "Bientôt" | `lib/navigation.ts`, `soon` |
 | The "Pratiquer" button on the student dashboard does nothing yet | `app/(app)/etudiant/page.tsx` passes no link to `CodeTrainingCard` |

@@ -21,7 +21,7 @@ L'application de gestion d'une auto-école tunisienne : séances, examens, véhi
 
 <div align="center">
 
-**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **438** vérifications automatiques · **0** service externe en marche
+**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **493** vérifications automatiques · **0** service externe en marche
 
 <sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Les animations sont montées à partir de vraies captures, avec des données de démonstration.</sub>
 
@@ -193,7 +193,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 
 | Commande | Rôle |
 |---|---|
-| `npm test` | compile l'app et lance les 438 vérifications dans Edge (Windows) ou Chrome |
+| `npm test` | compile l'app et lance les 493 vérifications dans Edge (Windows) ou Chrome |
 | `npm run typecheck` | vérifie les types |
 | `npm run build` puis `npm start` | version de production |
 | `npm run db:reset` | efface la base locale et repart de la démo (arrêter le serveur avant) |
@@ -213,7 +213,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 
 ## Limites assumées
 
-- **En local seulement.** La connexion marche sur `localhost` ; ailleurs, il faut du HTTPS.
+- **Un seul ordinateur.** En ligne, l'app tourne sur un ordinateur de l'école, joint par un tunnel HTTPS ([docs/hebergement.md](docs/hebergement.md)). S'il est éteint, l'app l'est aussi.
 - **L'ordre des phases n'est pas imposé** : on peut réserver une leçon de conduite avant d'avoir réussi le code.
 - **Les résultats d'examen sont saisis à la main** : l'app n'est reliée à aucun service officiel.
 - **Pas encore faits :** Messagerie, Paramètres, Bibliothèque, et le bouton « Pratiquer » de l'étudiant.
@@ -230,9 +230,10 @@ Next.js, React, Tailwind CSS, Lucide, TypeScript, Playwright et la police Plus J
 
 ## Documentation
 
+- [docs/hebergement.md](docs/hebergement.md) : la mettre en ligne pour l'école, avec une base vide et des sauvegardes chaque jour
 - [docs/overview.md](docs/overview.md) : toutes les règles, la base de données et la structure du code (en anglais)
 - [docs/readme-facts.md](docs/readme-facts.md) : la source de chaque nombre (en anglais)
-- [tests/](tests/) : les 10 suites de tests
+- [tests/](tests/) : les 11 suites de tests
 
 ## Organisation
 
