@@ -107,6 +107,7 @@ All accounts use the password **`demo1234`**.
 | `npm run dev` | Development server (Turbopack) |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | TypeScript check |
+| `npm test` | Builds the app and checks it in a real browser (Edge on Windows, Chrome elsewhere). Each suite in `tests/` runs on its own temporary demo database. `npm test -- payroll` runs one suite. |
 | `npm run db:reset` | Delete the local database. It is recreated with fresh demo data on the next request. Stop the server first. |
 
 ## Database
