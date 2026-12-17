@@ -6,20 +6,36 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
 type NewLoginProps = {
+  title: string;
   /** "Étudiant enregistré : Amine Chaabane." */
   message: string;
-  studentId: number;
   email: string;
   password: string;
+  /** Sign-in page of this account: "/login/etudiant". */
+  loginPath: string;
+  /** Where to go once the password is noted. */
+  next: { href: string; label: string };
 };
 
+/** The same for a student: back to their dossier afterwards. */
+export function StudentNewLogin({ studentId, ...login }: Pick<NewLoginProps, "message" | "email" | "password"> & { studentId: number }) {
+  return (
+    <NewLogin
+      title="Accès à remettre à l'étudiant"
+      loginPath="/login/etudiant"
+      next={{ href: `/etudiants/${studentId}`, label: "Ouvrir le dossier" }}
+      {...login}
+    />
+  );
+}
+
 /** A password just generated. Not a dialog on purpose: closing one by mistake would lose it for good. */
-export function NewLogin({ message, studentId, email, password }: NewLoginProps) {
+export function NewLogin({ title, message, email, password, loginPath, next }: NewLoginProps) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
     try {
-      const address = `${window.location.origin}/login/etudiant`;
+      const address = `${window.location.origin}${loginPath}`;
       await navigator.clipboard.writeText(`Auto École Anis : ${address}\nE-mail : ${email}\nMot de passe : ${password}`);
       setCopied(true);
     } catch {
@@ -28,7 +44,7 @@ export function NewLogin({ message, studentId, email, password }: NewLoginProps)
   };
 
   return (
-    <Card title="Accès à remettre à l'étudiant" index={0} className="max-w-3xl">
+    <Card title={title} index={0} className="max-w-3xl">
       <p role="status" className="flex items-center gap-2 text-sm text-emerald-300">
         <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
         {message}
@@ -52,7 +68,7 @@ export function NewLogin({ message, studentId, email, password }: NewLoginProps)
           <Copy aria-hidden="true" className="size-4" />
           <span aria-live="polite">{copied ? "Copié" : "Copier l'accès"}</span>
         </Button>
-        <Button href={`/etudiants/${studentId}`}>Ouvrir le dossier</Button>
+        <Button href={next.href}>{next.label}</Button>
       </div>
     </Card>
   );

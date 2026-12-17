@@ -4,6 +4,7 @@ import type { LicenseCategory } from "./categories";
 import type { Carburant } from "./fuel";
 import type { PaymentMode } from "./payments";
 import type { Role } from "./roles";
+import type { Transmission } from "./vehicles";
 
 export type SessionUser = {
   id: number;
@@ -41,6 +42,7 @@ export type VehicleDTO = {
   serie: string | null;
   category: LicenseCategory;
   carburant: Carburant;
+  transmission: Transmission;
   derniereVisite: string | null;
   prochaineVisite: string | null;
   /** null = not recorded ("Non renseignée"). */

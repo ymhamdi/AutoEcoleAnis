@@ -8,7 +8,7 @@ import { FormError, primaryButton, secondaryButton } from "@/components/ui/modal
 import { createStudent, type NewStudentState } from "@/lib/server/actions/students";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
-import { NewLogin } from "./NewLogin";
+import { StudentNewLogin } from "./NewLogin";
 import { IdentityFields } from "./StudentDossierForm";
 
 const EMAIL_HINT = "Avec un e-mail, l'étudiant reçoit un mot de passe pour suivre ses séances et son solde. Sans e-mail, pas d'accès en ligne.";
@@ -20,7 +20,7 @@ export function NewStudentForm({ today }: { today: string }) {
 
   if (state?.created) {
     const { id, name, email, password } = state.created;
-    return <NewLogin message={`Étudiant enregistré : ${name}.`} studentId={id} email={email} password={password} />;
+    return <StudentNewLogin message={`Étudiant enregistré : ${name}.`} studentId={id} email={email} password={password} />;
   }
 
   return (

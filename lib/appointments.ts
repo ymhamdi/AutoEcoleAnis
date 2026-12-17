@@ -1,3 +1,5 @@
+import { formatShortDate, formatTimeRange } from "./dates";
+
 // Training follows three phases — Code (theory), Parc (closed-course manoeuvres)
 // and Conduite (on-road) — each with its own sessions and its own official exam.
 export const PHASES = ["code", "parc", "conduite"] as const;
@@ -85,6 +87,11 @@ export const SCHOOL = {
   phone: "24 27 56 54",
   phoneHref: "tel:+21624275654",
 } as const;
+
+/** "17/12/2026, 09:00 – 11:00 · Leçon de conduite · Thomas Martin" */
+export function describeSession(a: { kind: AppointmentKind; startsAt: string; endsAt: string; student: { name: string } }) {
+  return `${formatShortDate(a.startsAt)}, ${formatTimeRange(a.startsAt, a.endsAt)} · ${KIND_LABELS[a.kind]} · ${a.student.name}`;
+}
 
 export function isKind(value: unknown): value is AppointmentKind {
   return typeof value === "string" && (APPOINTMENT_KINDS as readonly string[]).includes(value);

@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { espaceForRole, getEspace, loginHref, type EspaceSlug } from "@/lib/espaces";
 import { canAccessPath, isRole, ROLE_HOME } from "@/lib/roles";
 import { db } from "../db";
-import { getDummyHash, verifyPassword } from "../password";
+import { getDummyHash, hashPassword, verifyPassword } from "../password";
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../rate-limit";
-import { createSession, destroySession, getCurrentUser } from "../session";
+import { createSession, destroyOtherSessions, destroySession, getCurrentUser, requireRole } from "../session";
 
 export type LoginState =
   | {
@@ -64,6 +64,44 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       ? next
       : ROLE_HOME[user.role];
   redirect(target);
+}
+
+export type PasswordField = "currentPassword" | "newPassword" | "confirmPassword";
+export type PasswordFormState = { ok?: boolean; error?: string; fieldErrors?: Partial<Record<PasswordField, string>> } | undefined;
+
+/** Staff change their own password. Students keep the one the office gave them. */
+export async function changePassword(_prev: PasswordFormState, formData: FormData): Promise<PasswordFormState> {
+  const user = await requireRole("direction", "secretariat", "instructeur");
+  const currentPassword = String(formData.get("currentPassword") ?? "");
+  const newPassword = String(formData.get("newPassword") ?? "");
+
+  const limiterKey = `mot-de-passe|${user.email}`;
+  if (isLoginBlocked(limiterKey)) return { error: "Trop de tentatives. Réessayez dans 15 minutes." };
+
+  const fieldErrors: Partial<Record<PasswordField, string>> = {};
+  if (!currentPassword) fieldErrors.currentPassword = "Saisissez votre mot de passe actuel.";
+  if (newPassword.length < 8) fieldErrors.newPassword = "8 caractères minimum.";
+  else if (newPassword.length > 128) fieldErrors.newPassword = "128 caractères maximum.";
+  else if (newPassword === currentPassword) fieldErrors.newPassword = "Choisissez un mot de passe différent de l'actuel.";
+  if (!fieldErrors.newPassword && formData.get("confirmPassword") !== newPassword) {
+    fieldErrors.confirmPassword = "Les deux mots de passe ne sont pas identiques.";
+  }
+  if (Object.keys(fieldErrors).length > 0) return { error: "Vérifiez les champs indiqués.", fieldErrors };
+
+  const { password_hash: stored } = db().prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string };
+  if (!(await verifyPassword(currentPassword, stored))) {
+    recordLoginFailure(limiterKey);
+    return { error: "Vérifiez les champs indiqués.", fieldErrors: { currentPassword: "Mot de passe actuel incorrect." } };
+  }
+
+  // Only over the password just checked: the gérant may have replaced it in the meantime.
+  const { changes } = db()
+    .prepare("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?")
+    .run(await hashPassword(newPassword), user.id, stored);
+  if (changes === 0) return { error: "Votre mot de passe a été remplacé entre-temps. Reconnectez-vous." };
+  clearLoginFailures(limiterKey);
+  await destroyOtherSessions(user.id);
+  return { ok: true };
 }
 
 export async function logout() {

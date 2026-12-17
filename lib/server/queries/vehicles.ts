@@ -4,6 +4,7 @@ import { getCompliance, isExpiredOn } from "@/lib/compliance";
 import { toDateKey } from "@/lib/dates";
 import type { Carburant } from "@/lib/fuel";
 import type { Assurance, VehicleDTO } from "@/lib/types";
+import type { Transmission } from "@/lib/vehicles";
 import { db } from "../db";
 import { fuelCostThisYear } from "./fuel";
 import { grossPayThisYear } from "./payroll";
@@ -15,6 +16,7 @@ type VehicleRow = {
   serie: string | null;
   category: LicenseCategory;
   carburant: Carburant;
+  transmission: Transmission;
   derniere_visite: string | null;
   prochaine_visite: string | null;
   assurance_compagnie: string | null;
@@ -25,9 +27,9 @@ type VehicleRow = {
 };
 
 const SELECT = /* sql */ `
-  SELECT id, name, plate, serie, category, carburant, derniere_visite, prochaine_visite, assurance_compagnie,
+  SELECT id, name, plate, serie, category, carburant, transmission, derniere_visite, prochaine_visite, assurance_compagnie,
          assurance_numero_police, assurance_date_debut, assurance_date_expiration, assurance_montant_annuel_millimes
-    FROM vehicles WHERE active = 1`;
+    FROM vehicles`;
 
 function toAssurance(row: VehicleRow): Assurance | null {
   if (!row.assurance_date_expiration) return null;
@@ -47,18 +49,29 @@ const toDTO = (row: VehicleRow): VehicleDTO => ({
   serie: row.serie,
   category: row.category,
   carburant: row.carburant,
+  transmission: row.transmission,
   derniereVisite: row.derniere_visite,
   prochaineVisite: row.prochaine_visite,
   assurance: toAssurance(row),
 });
 
 export function listVehicles(): VehicleDTO[] {
-  return (db().prepare(`${SELECT} ORDER BY category, serie, name`).all() as VehicleRow[]).map(toDTO);
+  return (db().prepare(`${SELECT} WHERE active = 1 ORDER BY category, serie, name`).all() as VehicleRow[]).map(toDTO);
 }
 
 export function getVehicle(vehicleId: number): VehicleDTO | null {
-  const row = db().prepare(`${SELECT} AND id = ?`).get(vehicleId) as VehicleRow | undefined;
+  const row = db().prepare(`${SELECT} WHERE active = 1 AND id = ?`).get(vehicleId) as VehicleRow | undefined;
   return row ? toDTO(row) : null;
+}
+
+/** Sold or scrapped: kept for their past sessions and fuel, no longer offered nor counted in the insurance. */
+export function listRemovedVehicles(): VehicleDTO[] {
+  return (db().prepare(`${SELECT} WHERE active = 0 ORDER BY name`).all() as VehicleRow[]).map(toDTO);
+}
+
+/** Whether a vehicle was ever booked: its category then sets the rate of past sessions and can't change. */
+export function vehicleHasSessions(vehicleId: number) {
+  return Boolean(db().prepare("SELECT 1 FROM appointments WHERE vehicle_id = ? AND status != 'annule' LIMIT 1").get(vehicleId));
 }
 
 /** Documents (Visite Technique + Assurance) to renew within 30 days or already expired, across the fleet. */

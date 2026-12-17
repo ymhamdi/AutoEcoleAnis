@@ -5,7 +5,7 @@ import type { LicenseCategory } from "@/lib/categories";
 import type { ExamAttempt } from "@/lib/exams";
 import type { AppointmentDTO, CategorizedRef, Ref } from "@/lib/types";
 import { fullName } from "@/lib/utils";
-import { db } from "../db";
+import { db, nowIso } from "../db";
 
 const BASE_SELECT = /* sql */ `
   SELECT a.id, a.kind, a.status, a.exam_result, a.starts_at, a.ends_at, a.location, a.notes, a.instructor_feedback,
@@ -62,6 +62,7 @@ export type AppointmentFilters = {
   to?: string; // UTC ISO, exclusive
   studentId?: number;
   instructorId?: number;
+  vehicleId?: number;
   statuses?: AppointmentStatus[];
   kinds?: AppointmentKind[];
   order?: "asc" | "desc";
@@ -81,6 +82,7 @@ export function listAppointments(filters: AppointmentFilters = {}): AppointmentD
   if (filters.to) add("a.starts_at < ?", filters.to);
   if (filters.studentId != null) add("a.student_id = ?", filters.studentId);
   if (filters.instructorId != null) add("a.instructor_id = ?", filters.instructorId);
+  if (filters.vehicleId != null) add("a.vehicle_id = ?", filters.vehicleId);
   if (filters.statuses?.length) add(`a.status IN (${placeholders(filters.statuses)})`, ...filters.statuses);
   if (filters.kinds?.length) add(`a.kind IN (${placeholders(filters.kinds)})`, ...filters.kinds);
 
@@ -92,6 +94,11 @@ export function listAppointments(filters: AppointmentFilters = {}): AppointmentD
   ].join("\n");
 
   return (db().prepare(sql).all(...params) as AppointmentRow[]).map(toDTO);
+}
+
+/** Planned sessions not started yet: they must be moved or cancelled before their instructor or vehicle is removed. */
+export function listUpcoming(filters: { instructorId: number } | { vehicleId: number }): AppointmentDTO[] {
+  return listAppointments({ ...filters, from: nowIso(), statuses: ["planifie"] });
 }
 
 export function getAppointment(id: number): AppointmentDTO | null {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CarFront, CircleCheck, ClipboardCheck, RefreshCw, ShieldCheck, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { CarFront, CircleCheck, ClipboardCheck, Pencil, RefreshCw, ShieldCheck, type LucideIcon } from "lucide-react";
 import { CATEGORY_ICONS, CategoryBadge, ComplianceBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -120,6 +121,14 @@ function VehicleCard({ vehicle: v, fuel, today, index, onVisite, onAssurance }: 
       <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-zinc-400">
         <span className="font-semibold text-zinc-200 tabular-nums">{v.plate}</span>
         <CategoryBadge category={v.category} />
+        <Link
+          href={`/vehicules/${v.id}`}
+          className="inline-flex items-center gap-1.5 rounded-md font-semibold text-brand hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+          Modifier
+          <span className="sr-only"> {v.name}</span>
+        </Link>
       </p>
 
       <div className="grid flex-1 gap-3 sm:grid-cols-2">

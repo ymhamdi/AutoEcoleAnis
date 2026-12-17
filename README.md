@@ -31,6 +31,8 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 
 - Visite technique and assurance of each vehicle, with days remaining and status: *Valide*, *À renouveler* (30 days or less), *Expirée* or *Non renseignée*. A document is still valid on its expiry day.
 - The menu badge counts the documents expired or to renew.
+- Add, edit and remove vehicles. A vehicle's category is locked once it has sessions, because it sets the instructor's rate.
+- Removing a vehicle keeps its sessions and fuel, and takes its insurance out of "Charges". It can be put back.
 - Fuel log: each fill-up records the litres, amount and odometer reading. L/100 km = litres / distance since the previous fill-up. The vehicle's kilometres and average come from the log.
 - Instructors record fill-ups from `/carburant` and see only their own. The office sees them all and cancels mistakes with a reason.
 - A reading below the previous one, a jump of more than 2,000 km or a fill-up already recorded asks for confirmation. No consumption is calculated when no distance was covered.
@@ -50,6 +52,14 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 - Net = gross pay minus advances, never below 0. Advances above the month's pay carry over to the next one.
 - *Régler la paie* settles one calendar month, oldest first, and keeps a copy of its sessions, rates, advances and net. A settled month never changes: a session completed or an advance given for it afterwards goes into the next settlement.
 - Advances and settlements entered by mistake are cancelled with a reason and stay visible. Only an instructor's latest settlement can be cancelled.
+
+**Staff accounts** (`/moniteurs/equipe`)
+
+- The gérant manages every account, the secrétariat only the instructors'.
+- A new account, or a lost password, gets a generated password shown once.
+- Removing someone signs them out and keeps their sessions. An instructor's unpaid pay stays in `/moniteurs`. The account can be put back.
+- An instructor or vehicle with upcoming sessions can't be removed: the sessions are listed, to reassign or cancel first.
+- Staff change their own password in `/mot-de-passe`. Students can't.
 
 **Exams**
 
@@ -117,7 +127,8 @@ app/
     agenda/                   agenda, new appointment, edit appointment
     planning/                 instructor planning
     etudiants/                students list, new student, dossier, dossier edit
-    moniteurs/, ma-paie/      instructor payroll, and each instructor's own pay
+    moniteurs/, ma-paie/      instructor payroll, staff accounts, and each instructor's own pay
+    mot-de-passe/             staff members change their own password
     paiements/                payments and receipts
     vehicules/                vehicles, visite technique, assurance, fuel log
     carburant/                fill-ups recorded by an instructor

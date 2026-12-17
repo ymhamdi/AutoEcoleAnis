@@ -5,16 +5,14 @@ import { formatOfMonth, isDateKey, isMonthKey, toDateKey } from "@/lib/dates";
 import { canSettle, settlementKey } from "@/lib/payroll";
 import { parseDinars } from "@/lib/utils";
 import { db, nowIso, transaction } from "../db";
-import { listInstructorOptions } from "../queries/appointments";
-import { getPayrollMonth, lastSettledMonth } from "../queries/payroll";
+import { getPaidInstructor, getPayrollMonth, lastSettledMonth } from "../queries/payroll";
 import { requireRole } from "../session";
 
 const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 const millimes = (dinars: number) => Math.round(dinars * 1000);
 
 function instructorFrom(formData: FormData) {
-  const id = Number(formData.get("instructorId"));
-  return listInstructorOptions().find((i) => i.id === id) ?? null;
+  return getPaidInstructor(Number(formData.get("instructorId")) || 0);
 }
 
 export type AdvanceField = "montant" | "date";

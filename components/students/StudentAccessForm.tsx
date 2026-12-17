@@ -7,7 +7,7 @@ import { controlClasses, Field, fieldAria } from "@/components/ui/form";
 import { FormError, primaryButton, secondaryButton } from "@/components/ui/modal-form";
 import { saveStudentAccess, type StudentAccessState } from "@/lib/server/actions/students";
 import { useFormAction } from "@/lib/use-form-action";
-import { NewLogin } from "./NewLogin";
+import { StudentNewLogin } from "./NewLogin";
 
 /** `email`: null when the student has no login yet. */
 export function StudentAccessForm({ id, name, email }: { id: number; name: string; email: string | null }) {
@@ -15,7 +15,7 @@ export function StudentAccessForm({ id, name, email }: { id: number; name: strin
   const hint = "Un mot de passe est créé et affiché une seule fois.";
 
   if (state?.created) {
-    return <NewLogin message={`Nouvel accès créé : ${name}.`} studentId={id} email={state.created.email} password={state.created.password} />;
+    return <StudentNewLogin message={`Nouvel accès créé : ${name}.`} studentId={id} email={state.created.email} password={state.created.password} />;
   }
 
   return (

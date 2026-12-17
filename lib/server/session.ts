@@ -41,6 +41,12 @@ export async function destroySession() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
+/** Signs a user out everywhere but here, once they have changed their password. */
+export async function destroyOtherSessions(userId: number) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  db().prepare("DELETE FROM sessions WHERE user_id = ? AND id != ?").run(userId, hashToken(token));
+}
+
 type SessionRow = {
   id: number;
   email: string;

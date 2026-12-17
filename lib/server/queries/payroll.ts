@@ -300,6 +300,24 @@ export function getPayrollMonth(instructor: Ref, month: string): PayrollMonth {
   };
 }
 
+type InstructorRow = { id: number; first_name: string; last_name: string; active: number };
+const INSTRUCTORS = "SELECT id, first_name, last_name, active FROM users WHERE role = 'instructeur'";
+
+/** An instructor, removed or not: what they are owed can still be settled. */
+export function getPaidInstructor(id: number): Ref | null {
+  const row = db().prepare(`${INSTRUCTORS} AND id = ?`).get(id) as InstructorRow | undefined;
+  return row ? { id: row.id, name: fullName(row.first_name, row.last_name) } : null;
+}
+
+/** Everyone's pay for a month. Removed instructors stay listed while the month has something of theirs. */
+export function listPayrollMonths(month: string): (PayrollMonth & { removed: boolean })[] {
+  return (db().prepare(`${INSTRUCTORS} ORDER BY active DESC, first_name, last_name`).all() as InstructorRow[])
+    .map((r) => ({ ...getPayrollMonth({ id: r.id, name: fullName(r.first_name, r.last_name) }, month), removed: r.active === 0 }))
+    .filter(
+      (p) => !p.removed || p.settlement || p.blockedBy || p.lines.length > 0 || p.advances.length > 0 || p.toValidate > 0 || p.carriedIn > 0,
+    );
+}
+
 /** Gross pay earned by every instructor since 1 January, settled or not, in DT. */
 export function grossPayThisYear(today = toDateKey()): number {
   const year = today.slice(0, 4);

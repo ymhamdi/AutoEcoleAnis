@@ -6,6 +6,7 @@ import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, isCategory } from "@/lib/catego
 import { isDateKey, toDateKey, zonedTimeToUtc } from "@/lib/dates";
 import { fullName, parseDinars } from "@/lib/utils";
 import { db, nowIso, transaction } from "../db";
+import { emailError, parsePhone } from "../identity";
 import { generatePassword, hashPassword, NO_LOGIN_HASH, noLoginEmail } from "../password";
 import { getStudentIdentity } from "../queries/dossier";
 import { clearLoginFailuresFor } from "../rate-limit";
@@ -26,7 +27,7 @@ const text = (value: FormDataEntryValue | null) => String(value ?? "").trim();
 function readIdentity(formData: FormData, id: number | null) {
   const firstName = text(formData.get("firstName"));
   const lastName = text(formData.get("lastName"));
-  const phoneDigits = text(formData.get("phone")).replace(/\s/g, "");
+  const phone = parsePhone(text(formData.get("phone")));
   const cin = text(formData.get("cin")).replace(/\s/g, "");
   const category = formData.get("category");
 
@@ -34,9 +35,7 @@ function readIdentity(formData: FormData, id: number | null) {
   if (!firstName) fieldErrors.firstName = "Le prénom est obligatoire.";
   else if (firstName.length > 60) fieldErrors.firstName = "60 caractères maximum.";
   if (lastName.length > 60) fieldErrors.lastName = "60 caractères maximum.";
-  if (phoneDigits && !/^\d{8}$/.test(phoneDigits)) fieldErrors.phone = "8 chiffres, par exemple 98 412 309.";
-  // Stored in the usual "98 412 309" grouping.
-  const phone = phoneDigits ? `${phoneDigits.slice(0, 2)} ${phoneDigits.slice(2, 5)} ${phoneDigits.slice(5)}` : "";
+  if (phone === null) fieldErrors.phone = "8 chiffres, par exemple 98 412 309.";
   if (cin && !/^\d{8}$/.test(cin)) fieldErrors.cin = "Le numéro de CIN compte 8 chiffres.";
   if (!isCategory(category)) fieldErrors.category = "Choisissez une catégorie.";
 
@@ -46,13 +45,6 @@ function readIdentity(formData: FormData, id: number | null) {
   }
 
   return { firstName, lastName, phone, cin, category, fieldErrors };
-}
-
-/** What is wrong with a login e-mail, null when it can be used. `id`: the user it is meant for. */
-function emailError(email: string, id: number | null) {
-  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Adresse e-mail invalide.";
-  const taken = db().prepare("SELECT 1 FROM users WHERE email = ? AND id IS NOT ?").get(email, id);
-  return taken ? "Cette adresse est déjà utilisée par un autre compte." : null;
 }
 
 export type NewStudentField = StudentField | "registeredAt" | "forfait" | "email";

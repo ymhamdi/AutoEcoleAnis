@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, LogOut, Phone } from "lucide-react";
+import { Bell, KeyRound, LogOut, Phone } from "lucide-react";
 import { BrandMark } from "@/components/dashboard/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatDayHeading, toDateKey } from "@/lib/dates";
@@ -98,6 +98,17 @@ export function Header({ user, notifications, contact }: HeaderProps) {
             <Phone aria-hidden="true" className="size-[18px] fill-current transition-transform group-hover:-rotate-12" strokeWidth={0} />
             <span className="hidden text-base font-bold tracking-wide tabular-nums sm:inline md:text-lg">{contact.phone}</span>
           </a>
+        )}
+
+        {user.role !== "eleve" && (
+          <Link
+            href="/mot-de-passe"
+            aria-label="Mon mot de passe"
+            title="Mon mot de passe"
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-white/[0.08] text-zinc-400 transition-all hover:border-brand/40 hover:bg-brand/10 hover:text-brand active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:size-11"
+          >
+            <KeyRound aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+          </Link>
         )}
 
         <form action={logout}>
