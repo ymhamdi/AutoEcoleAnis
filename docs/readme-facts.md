@@ -59,8 +59,8 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | `npm run db:reset` | works once the server is stopped. Otherwise it changes nothing and says so | run in the clone, both cases |
 | Addresses the browser contacts | `localhost` only | requests recorded on 12 pages, 4 roles |
 | Internet needed | for `npm install`, and for the font that Next.js downloads when it builds | `app/layout.tsx`, `next/font/google` |
-| Automated tests in the repo | 0 | `package.json`, `git ls-files` |
-| Direct dependencies | 5, plus 7 for development | `package.json` |
+| Automated checks | 372 in 9 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
+| Direct dependencies | 5, plus 8 for development | `package.json` |
 | Node.js | 22.13 or later according to the old README. Only Node 24 was tested | `node -v` |
 
 ## Labels and limits
