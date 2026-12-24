@@ -28,6 +28,7 @@ import {
   listExamAttempts,
   userHasRole,
 } from "../queries/appointments";
+import { teachesCategory } from "../queries/team";
 import { expiredDocumentsOn, getVehicle } from "../queries/vehicles";
 import { requireRole } from "../session";
 
@@ -102,6 +103,11 @@ export async function saveAppointment(_prev: AppointmentFormState, formData: For
     else if (category && vehicleCategory !== category) {
       fieldErrors.vehicleId = `Ce véhicule ne correspond pas à la catégorie de l'élève (${CATEGORY_LABELS[category]}).`;
     }
+  }
+
+  // Lessons and exams on a vehicle go to an instructor who teaches the student's category. Code is open to all.
+  if (needsVehicle && instructorId && category && !fieldErrors.instructorId && !teachesCategory(instructorId, category)) {
+    fieldErrors.instructorId = `Ce moniteur n'enseigne pas la catégorie ${CATEGORY_LABELS[category]}.`;
   }
 
   // One official exam per phase at a time, and none once the phase is passed.

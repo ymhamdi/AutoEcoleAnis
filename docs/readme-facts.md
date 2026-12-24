@@ -28,6 +28,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 |---|---|---|
 | Checked before a session is saved | student, instructor and vehicle, in the same transaction as the write | `lib/server/actions/appointments.ts`, `saveAppointment` |
 | Shared Code class | same instructor, same start and end | `lib/server/queries/appointments.ts`, `findConflicts` |
+| Instructor categories | a lesson or exam on a vehicle needs an instructor who teaches the student's category; Code classes are open to all | `saveAppointment`, `teachesCategory`; `components/team/StaffForm.tsx` |
 | Session length | 30 min to 3 h, starting between 06:00 and 21:00 | `DURATION_OPTIONS`; `saveAppointment` |
 | Document "à renouveler" | 30 days or less before expiry; still valid on the day itself | `lib/compliance.ts`, `RENEWAL_WINDOW_DAYS` |
 | Instructor rate | 8 DT/h for C, CE and D sessions, 7 DT/h otherwise, Code included | `lib/payroll.ts`, `TAUX_HORAIRE` |
@@ -66,7 +67,7 @@ Every number or claim in the README comes from this table. Checked on 17 Decembe
 | `npm run db:reset` | works once the server is stopped. Otherwise it changes nothing and says so | run in the clone, both cases |
 | Addresses the browser contacts | `localhost` only | requests recorded on 12 pages, 4 roles |
 | Internet needed | for `npm install`, and for the font that Next.js downloads when it builds | `app/layout.tsx`, `next/font/google` |
-| Automated checks | 493 in 11 suites, all passing, on Windows 11 with Edge | `npm test`, run on 17 December 2026 |
+| Automated checks | 504 in 11 suites, all passing, on Windows 11 with Edge | `npm test`, run on 24 December 2026 |
 | Direct dependencies | 5, plus 8 for development | `package.json` |
 | Node.js | 22.13 or later according to the old README. Only Node 24 was tested | `node -v` |
 

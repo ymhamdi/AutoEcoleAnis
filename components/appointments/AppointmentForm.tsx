@@ -18,7 +18,7 @@ import {
 import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS } from "@/lib/categories";
 import { formatDuration } from "@/lib/dates";
 import { saveAppointment, type AppointmentFormState } from "@/lib/server/actions/appointments";
-import type { CategorizedRef, Ref } from "@/lib/types";
+import type { CategorizedRef, InstructorRef } from "@/lib/types";
 import { useFormAction } from "@/lib/use-form-action";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ export type AppointmentFormValues = {
 type AppointmentFormProps = {
   initial: AppointmentFormValues;
   students: CategorizedRef[];
-  instructors: Ref[];
+  instructors: InstructorRef[];
   vehicles: CategorizedRef[];
   /** Earliest selectable date (YYYY-MM-DD). */
   minDate: string;
@@ -79,6 +79,9 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
       : fittingVehicles.length === 0
         ? `Aucun véhicule ${CATEGORY_LABELS[category]} dans la flotte.`
         : `Véhicules ${CATEGORY_LABELS[category]}. « Automatique » réserve le premier libre.`;
+  // On a vehicle, only instructors who teach the student's category can take the session.
+  const teaches = (i: InstructorRef) => !needsVehicle || !category || i.categories.includes(category);
+  const instructorHint = needsVehicle && category ? `Moniteurs qui enseignent la catégorie ${CATEGORY_LABELS[category]}.` : undefined;
 
   const changeStudent = (id: string) => {
     setStudentId(id);
@@ -188,12 +191,16 @@ export function AppointmentForm({ initial, students, instructors, vehicles, minD
       </Section>
 
       <Section title="Moniteur & véhicule">
-        <Field id="instructorId" label="Moniteur" optional={!needsInstructor} error={errors.instructorId}>
-          <Select name="instructorId" defaultValue={initial.instructorId ?? ""} {...fieldAria("instructorId", errors.instructorId)}>
+        <Field id="instructorId" label="Moniteur" optional={!needsInstructor} error={errors.instructorId} hint={instructorHint}>
+          <Select
+            name="instructorId"
+            defaultValue={initial.instructorId ?? ""}
+            {...fieldAria("instructorId", errors.instructorId, instructorHint)}
+          >
             <option value="">{needsInstructor ? "Choisir un moniteur…" : "Aucun"}</option>
             {instructors.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
+              <option key={i.id} value={i.id} disabled={!teaches(i)}>
+                {teaches(i) ? i.name : `${i.name} — n'enseigne pas ${CATEGORY_SHORT_LABELS[category!]}`}
               </option>
             ))}
           </Select>

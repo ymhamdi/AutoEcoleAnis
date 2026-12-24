@@ -130,7 +130,7 @@ try {
   check("documents changed since the warning: asks again, lists both", clean(await page.locator("dialog[open]").innerText()).includes(`Assurance : a expiré le ${fr(day(-3))}`), clean(await page.locator("dialog[open]").innerText()));
   await page.keyboard.press("Escape");
   db.prepare("UPDATE vehicles SET assurance_date_expiration = ? WHERE id = ?").run(day(31), V["261"]);
-  r = await book({ student: S.hatem, kind: "conduite", date: day(25), time: "09:00", instructor: I.jean });
+  r = await book({ student: S.hatem, kind: "conduite", date: day(25), time: "09:00", instructor: I.karim });
   check("insurance not recorded: no warning", r.saved && last().serie === "238", JSON.stringify(r));
 
   // --- No vehicle left ------------------------------------------------------------

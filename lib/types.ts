@@ -26,6 +26,9 @@ export type Ref = { id: number; name: string };
 /** A student or vehicle in a picker, with the licence category it belongs to. */
 export type CategorizedRef = Ref & { category: LicenseCategory };
 
+/** An instructor in a picker, with the licence categories they teach. */
+export type InstructorRef = Ref & { categories: LicenseCategory[] };
+
 /** Current insurance policy of a vehicle. Dates are local date keys. */
 export type Assurance = {
   compagnie: string;

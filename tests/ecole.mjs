@@ -69,7 +69,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // The app is stopped on purpose between steps: requests made meanwhile fail.
-  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico") && !m.text().includes("ERR_CONNECTION_REFUSED")) errors.push(`${m.text()} (${m.location().url})`); });
+  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico") && !/ERR_CONNECTION_(REFUSED|RESET)/.test(m.text())) errors.push(`${m.text()} (${m.location().url})`); });
   const signIn = async (email, pass, espace = "gerant", p = page) => {
     await p.goto(`${URL_ECOLE}/login/${espace}`, { waitUntil: "networkidle" });
     await p.fill('input[name="email"]', email);
@@ -96,6 +96,7 @@ try {
   const fill = async (v) => { for (const [k, x] of Object.entries(v)) (await page.locator(`#${k}`).evaluate((e) => e.tagName)) === "SELECT" ? await page.selectOption(`#${k}`, x) : await page.fill(`#${k}`, x); };
   await go("/moniteurs/equipe/nouveau");
   await fill({ role: "instructeur", firstName: "Karim", lastName: "Test", email: "karim@exemple.tn" });
+  await page.check('input[name="categories"][value="B"]');
   await submit();
   check("first instructor added", one("SELECT role r FROM users WHERE email = 'karim@exemple.tn'")?.r === "instructeur", clean(await page.locator("main").innerText()).slice(0, 120));
   await go("/vehicules/nouveau");

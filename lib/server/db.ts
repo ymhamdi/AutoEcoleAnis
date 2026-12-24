@@ -280,6 +280,22 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    name: "instructor-categories",
+    // The licence categories each instructor teaches. Instructors already there keep all of them until their
+    // account says otherwise, so no planned session becomes impossible.
+    sql: /* sql */ `
+      CREATE TABLE instructor_categories (
+        instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category      TEXT NOT NULL CHECK (category IN ${CATEGORY_CHECK}),
+        PRIMARY KEY (instructor_id, category)
+      );
+      INSERT INTO instructor_categories (instructor_id, category)
+        SELECT u.id, c.category FROM users u
+          CROSS JOIN (SELECT 'B' AS category UNION ALL SELECT 'BH' UNION ALL SELECT 'C' UNION ALL SELECT 'CE' UNION ALL SELECT 'D') c
+         WHERE u.role = 'instructeur';
+    `,
+  },
 ];
 
 /** Applies pending migrations one by one. The version is read inside each transaction, so concurrent starts are safe. */

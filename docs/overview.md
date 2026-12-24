@@ -60,6 +60,8 @@ Each role signs in through its own space (`/login/gerant`, `/login/secretariat`,
 - Removing someone signs them out and keeps their sessions. An instructor's unpaid pay stays in `/moniteurs`. The account can be put back.
 - An instructor or vehicle with upcoming sessions can't be removed: the sessions are listed, to reassign or cancel first.
 - Staff change their own password in `/mot-de-passe`. Students can't.
+- Each instructor has the licence categories they teach, ticked on their account (at least one). The agenda greys out the others, and the server refuses them, for every lesson or exam on a vehicle. Code classes are open to all.
+- A category can't be unticked while sessions of that category are planned with the instructor. Instructors who were there before this rule keep every category.
 
 **Exams**
 
