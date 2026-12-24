@@ -84,8 +84,8 @@ export function defaultLocation(kind: AppointmentKind): string {
 
 export const SCHOOL = {
   name: "Auto École Anis",
-  phone: "24 27 56 54",
-  phoneHref: "tel:+21624275654",
+  phone: "28 80 80 97",
+  phoneHref: "tel:+21628808097",
 } as const;
 
 /** "17/12/2026, 09:00 – 11:00 · Leçon de conduite · Thomas Martin" */
