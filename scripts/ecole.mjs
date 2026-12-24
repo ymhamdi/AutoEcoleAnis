@@ -45,19 +45,19 @@ async function start() {
   if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) stop("L'application n'est pas compilée. Lancez d'abord « npm run build ».");
   if (!fs.existsSync(DB)) stop("La base de l'école n'existe pas encore. Lancez d'abord « npm run ecole:compte ».");
 
-  // Started by Windows, there is no window to read: messages go to data/journal.txt.
-  if (!process.stdout.isTTY) {
-    const journal = path.join(path.dirname(DB), "journal.txt");
-    if (fs.existsSync(journal) && fs.statSync(journal).size > 5_000_000) fs.renameSync(journal, `${journal}.ancien`);
-    const write = (text) => {
+  // Messages always go to data/journal.txt. Started by Windows, the app gets a console nobody can see, so it can't be the only copy.
+  // In a window opened by hand, they still show there too.
+  const journal = path.join(path.dirname(DB), "journal.txt");
+  if (fs.existsSync(journal) && fs.statSync(journal).size > 5_000_000) fs.renameSync(journal, `${journal}.ancien`);
+  for (const stream of [process.stdout, process.stderr]) {
+    const show = stream.isTTY ? stream.write.bind(stream) : null;
+    stream.write = (text, ...rest) => {
       fs.appendFileSync(journal, text);
-      return true;
+      return show ? show(text, ...rest) : true;
     };
-    process.stdout.write = write;
-    process.stderr.write = write;
-    process.on("uncaughtExceptionMonitor", (error) => write(`${error.stack}\n`));
-    write(`\n${new Date().toISOString()} Démarrage\n`);
   }
+  process.on("uncaughtExceptionMonitor", (error) => fs.appendFileSync(journal, `${error.stack}\n`));
+  fs.appendFileSync(journal, `\n${new Date().toISOString()} Démarrage\n`);
 
   // 127.0.0.1: other computers only get in through the tunnel. Its idle connections last 90 s, so ours must last longer.
   const next = path.join(root, "node_modules", "next", "dist", "bin", "next");
