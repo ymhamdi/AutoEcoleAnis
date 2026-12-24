@@ -21,6 +21,12 @@ export const DEMO_ACCOUNTS: { role: Role; label: string; name: string; email: st
 
 type UserSeed = { key: string; role: Role; first: string; last: string; email: string; phone: string };
 
+/** Jean teaches cars only; Karim every category, heavy vehicles and bus included. */
+const INSTRUCTOR_CATEGORIES: Record<string, LicenseCategory[]> = {
+  jean: ["B", "BH"],
+  karim: ["B", "BH", "C", "CE", "D"],
+};
+
 const USERS: UserSeed[] = [
   { key: "anis", role: "direction", first: "Anis", last: "", email: "gerant@anis.local", phone: "24 27 56 54" },
   { key: "sarra", role: "secretariat", first: "Sarra", last: "Mansouri", email: "secretariat@anis.local", phone: "22 410 873" },
@@ -192,6 +198,10 @@ export function seedDatabase(conn: DatabaseSync) {
   );
   for (const u of USERS) {
     ids[u.key] = Number(insertUser.run(u.email, passwordHash, u.role, u.first, u.last, u.phone).lastInsertRowid);
+  }
+  const insertCategory = conn.prepare("INSERT INTO instructor_categories (instructor_id, category) VALUES (?, ?)");
+  for (const [key, categories] of Object.entries(INSTRUCTOR_CATEGORIES)) {
+    for (const category of categories) insertCategory.run(ids[key]!, category);
   }
 
   const insertProfile = conn.prepare(

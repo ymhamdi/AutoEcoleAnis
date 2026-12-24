@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Pencil, RotateCcw, UserPlus, Users } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { CategoryBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -112,6 +113,15 @@ function StaffRow({ staff: s, you, showRole, children }: StaffRowProps) {
         <p className="break-words text-xs text-zinc-400 tabular-nums">
           {[showRole && ROLE_LABELS[s.role], s.email, s.phone].filter(Boolean).join(" · ")}
         </p>
+        {s.role === "instructeur" && (
+          <p className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Catégories enseignées">
+            {s.categories.length > 0 ? (
+              s.categories.map((c) => <CategoryBadge key={c} category={c} short />)
+            ) : (
+              <span className="text-xs text-amber-300">Aucune catégorie : à compléter</span>
+            )}
+          </p>
+        )}
       </div>
       {children}
     </li>

@@ -149,7 +149,7 @@ try {
   await page.selectOption("#kind", "conduite");
   await page.fill("#date", day(45));
   await page.fill("#time", "07:00");
-  await page.selectOption("#instructorId", String(one("SELECT id FROM users WHERE email='jean.perrin@anis.local'").id));
+  await page.selectOption("#instructorId", String(one("SELECT id FROM users WHERE email='karim.belhadj@anis.local'").id));
   await page.locator("main form button[type=submit]").first().click();
   await page.waitForTimeout(1500);
   if (await page.locator("dialog[open]").count()) { await page.locator("dialog[open] button[type=submit]").click(); await page.waitForTimeout(1500); }
@@ -170,7 +170,8 @@ try {
   check("another student's CIN refused", (await page.locator("#cin-error").innerText()).includes("déjà utilisé"));
 
   // --- Access -------------------------------------------------------------------------------------------
-  const m = await loginAs(browser, "moniteur", "jean.perrin@anis.local");
+  // Karim teaches her (the session booked above): Jean, who teaches cars only, doesn't.
+  const m = await loginAs(browser, "moniteur", "karim.belhadj@anis.local");
   await go(m.page, "/etudiants");
   check("instructor: no 'Nouvel étudiant' button", (await m.page.getByRole("link", { name: "Nouvel étudiant" }).count()) === 0);
   await go(m.page, "/etudiants/nouveau");

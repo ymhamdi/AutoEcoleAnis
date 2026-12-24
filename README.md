@@ -21,7 +21,7 @@ L'application de gestion d'une auto-école tunisienne : séances, examens, véhi
 
 <div align="center">
 
-**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **493** vérifications automatiques · **0** service externe en marche
+**4** espaces, un par rôle · **3** phases, chacune avec son examen · **5** catégories de permis · **504** vérifications automatiques · **0** service externe en marche
 
 <sub>Chaque nombre a sa source dans <a href="docs/readme-facts.md">docs/readme-facts.md</a>. Les animations sont montées à partir de vraies captures, avec des données de démonstration.</sub>
 
@@ -76,6 +76,7 @@ Un examen est *En attente*, *Programmé*, *Résultat à saisir*, *Réussi*, *Éc
 | Élève, moniteur, véhicule | aucun des trois ne peut avoir deux séances en même temps |
 | Séance de Code | plusieurs élèves peuvent partager la même, avec un moniteur obligatoire |
 | Véhicule | de la catégorie de l'élève ; « Automatique » prend le premier libre |
+| Moniteur | seulement les catégories cochées sur sa fiche (voiture, poids lourd, bus) ; le Code reste ouvert à tous |
 
 ---
 
@@ -193,7 +194,7 @@ Ouvrir <http://localhost:3000>. La base de démonstration se crée toute seule. 
 
 | Commande | Rôle |
 |---|---|
-| `npm test` | compile l'app et lance les 493 vérifications dans Edge (Windows) ou Chrome |
+| `npm test` | compile l'app et lance les 504 vérifications dans Edge (Windows) ou Chrome |
 | `npm run typecheck` | vérifie les types |
 | `npm run build` puis `npm start` | version de production |
 | `npm run db:reset` | efface la base locale et repart de la démo (arrêter le serveur avant) |

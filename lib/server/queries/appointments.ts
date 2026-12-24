@@ -3,9 +3,10 @@ import type { SQLInputValue } from "node:sqlite";
 import { phaseOf, type AppointmentKind, type AppointmentStatus, type ExamResult } from "@/lib/appointments";
 import type { LicenseCategory } from "@/lib/categories";
 import type { ExamAttempt } from "@/lib/exams";
-import type { AppointmentDTO, CategorizedRef, Ref } from "@/lib/types";
+import type { AppointmentDTO, CategorizedRef, InstructorRef, Ref } from "@/lib/types";
 import { fullName } from "@/lib/utils";
 import { db, nowIso } from "../db";
+import { instructorCategories } from "./team";
 
 const BASE_SELECT = /* sql */ `
   SELECT a.id, a.kind, a.status, a.exam_result, a.starts_at, a.ends_at, a.location, a.notes, a.instructor_feedback,
@@ -151,12 +152,13 @@ export function findConflicts(input: {
 
 type NameRow = { id: number; first_name: string; last_name: string };
 
-export function listInstructorOptions(): Ref[] {
+export function listInstructorOptions(): InstructorRef[] {
+  const categories = instructorCategories();
   return (
     db()
       .prepare("SELECT id, first_name, last_name FROM users WHERE role = 'instructeur' AND active = 1 ORDER BY first_name, last_name")
       .all() as NameRow[]
-  ).map((r) => ({ id: r.id, name: fullName(r.first_name, r.last_name) }));
+  ).map((r) => ({ id: r.id, name: fullName(r.first_name, r.last_name), categories: categories.get(r.id) ?? [] }));
 }
 
 export function listStudentOptions(): CategorizedRef[] {

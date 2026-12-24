@@ -3,6 +3,7 @@ import { BASE, check, clean, day, db, isAction, launch, loginAs, replayHeaders }
 
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const user = (email) => one("SELECT * FROM users WHERE email = ?", email);
+const cats = (id) => one("SELECT group_concat(category) c FROM (SELECT category FROM instructor_categories WHERE instructor_id = ? ORDER BY category)", id).c;
 
 const browser = await launch();
 try {
@@ -113,18 +114,84 @@ try {
   check("empty staff form", (await invalid(q)) === "role,firstName,lastName,email", await invalid(q));
   await fill(q, { role: "instructeur", firstName: "Nadia", lastName: "Riahi", phone: "98412", email: "karim.belhadj@anis.local" });
   await press(q, "Créer le compte");
-  check("bad phone and taken e-mail refused", (await invalid(q)) === "phone,email", clean(await q.locator("#email-error").innerText()));
+  check("bad phone and taken e-mail refused", (await invalid(q)).startsWith("phone,email,"), clean(await q.locator("#email-error").innerText()));
+  check(
+    "an instructor needs at least one category",
+    (await q.locator('input[name="categories"]').count()) === 5 && clean(await q.locator("#categories-error").innerText()) === "Cochez au moins une catégorie enseignée.",
+  );
+  await q.check('input[name="categories"][value="C"]');
   await fill(q, { phone: "98412309", email: "Nadia.Riahi@anis.local" });
   const createReq = await capture(q, () => press(q, "Créer le compte"));
   const pw = clean(await q.locator("main dd").nth(1).innerText());
   const nadia = user("nadia.riahi@anis.local");
   check("account created, password shown once, not stored", /^[a-z2-9]{5}-[a-z2-9]{5}$/.test(pw) && nadia.role === "instructeur" && nadia.phone === "98 412 309" && !nadia.password_hash.includes(pw), pw.replace(/\w/g, "•"));
+  check("her category saved: heavy vehicle C only", cats(nadia.id) === "C", cats(nadia.id));
   await q.getByRole("link", { name: "Retour à l'équipe" }).click(); await q.waitForTimeout(500);
   check("password gone once left", !(await q.content()).includes(pw));
   let na = await signIn("moniteur", "nadia.riahi@anis.local", pw);
   check("she signs in with it", na.ok && path(na.page) === "/planning", path(na.page));
   await go(p, "/agenda/nouveau");
   check("offered for new sessions", (await p.locator("#instructorId").innerHTML()).includes("Nadia Riahi"));
+
+  // --- Categories taught --------------------------------------------------------------------------
+  const jean = user("jean.perrin@anis.local"), thomas = user("thomas.martin@anis.local"), hatem = user("hatem.jlassi@anis.local");
+  check("demo: Jean teaches cars, Karim every category", cats(jean.id) === "B,BH" && cats(user("karim.belhadj@anis.local").id) === "B,BH,C,CE,D");
+  const option = (id) => p.locator(`#instructorId option[value="${id}"]`);
+  const submitSession = () => answered(p, () => p.locator("main form button[type=submit]").first().click());
+  await p.selectOption("#studentId", String(thomas.id));
+  await p.selectOption("#kind", "conduite");
+  check(
+    "car lesson: Nadia greyed out",
+    (await option(nadia.id).isDisabled()) && clean(await option(nadia.id).innerText()).includes("n'enseigne pas B") && clean(await p.locator("#instructorId-hint").innerText()).includes("Tourisme B"),
+  );
+  await p.selectOption("#studentId", String(hatem.id));
+  check("heavy lesson: Nadia offered, Jean greyed out", !(await option(nadia.id).isDisabled()) && (await option(jean.id).isDisabled()));
+  // A request that slips past the form is refused all the same.
+  await p.selectOption("#studentId", String(thomas.id));
+  await p.fill("#date", day(40));
+  await p.fill("#time", "08:00");
+  await option(nadia.id).evaluate((o) => { o.disabled = false; o.selected = true; });
+  await submitSession();
+  check(
+    "car lesson with Nadia refused by the server",
+    clean(await p.locator("#instructorId-error").innerText()) === "Ce moniteur n'enseigne pas la catégorie Tourisme B." &&
+      !one("SELECT 1 FROM appointments WHERE instructor_id = ? AND student_id = ?", nadia.id, thomas.id),
+  );
+  await go(p, "/agenda/nouveau");
+  await p.selectOption("#studentId", String(thomas.id));
+  await p.selectOption("#kind", "code");
+  await p.fill("#date", day(40));
+  await p.fill("#time", "18:00");
+  await p.selectOption("#instructorId", String(nadia.id));
+  await submitSession();
+  const codeClass = one("SELECT id FROM appointments WHERE instructor_id = ? AND kind = 'code'", nadia.id);
+  check("Code class: open to every instructor", Boolean(codeClass), path(p));
+  await go(p, "/agenda/nouveau");
+  await p.selectOption("#studentId", String(hatem.id));
+  await p.selectOption("#kind", "conduite");
+  await p.fill("#date", day(41));
+  await p.fill("#time", "09:00");
+  await p.selectOption("#instructorId", String(nadia.id));
+  await submitSession();
+  if (await p.locator("dialog[open]").count()) await answered(p, () => p.locator("dialog[open] button[type=submit]").click());
+  const heavy = one("SELECT id FROM appointments WHERE instructor_id = ? AND student_id = ? AND kind = 'conduite'", nadia.id, hatem.id);
+  check("heavy lesson with Nadia saved", Boolean(heavy), path(p));
+  await go(q, `/moniteurs/equipe/${nadia.id}`);
+  await q.uncheck('input[name="categories"][value="C"]');
+  await q.check('input[name="categories"][value="B"]');
+  await press(q, "Enregistrer");
+  check(
+    "C can't be taken away while a C lesson is planned",
+    clean(await q.locator("#categories-error").innerText()).startsWith("1 séance à venir en C") && cats(nadia.id) === "C",
+    clean(await q.locator("main").innerText()).slice(0, 200),
+  );
+  await q.check('input[name="categories"][value="C"]');
+  await press(q, "Enregistrer");
+  check("B added next to C", cats(nadia.id) === "B,C" && path(q) === "/moniteurs/equipe?ok=modifie");
+  const nadiaRow = clean(await q.locator("main li", { hasText: "nadia.riahi@anis.local" }).first().innerText());
+  check("team list shows her categories", nadiaRow.includes("B Tourisme B C Poids lourd C") && !nadiaRow.includes("CE"), nadiaRow);
+  // Out of the way of the removal checks below.
+  db.prepare("UPDATE appointments SET status = 'annule' WHERE id IN (?, ?)").run(codeClass.id, heavy.id);
 
   // Lost password.
   await go(q, `/moniteurs/equipe/${nadia.id}`);
