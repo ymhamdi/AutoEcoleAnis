@@ -9,6 +9,7 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = process.env.ECOLE_PORT ?? "3080";
@@ -46,13 +47,13 @@ async function start() {
   if (!fs.existsSync(DB)) stop("La base de l'école n'existe pas encore. Lancez d'abord « npm run ecole:compte ».");
 
   // Messages always go to data/journal.txt. Started by Windows, the app gets a console nobody can see, so it can't be the only copy.
-  // In a window opened by hand, they still show there too.
+  // In a window opened by hand, they still show there too, in colour; the journal gets plain text.
   const journal = path.join(path.dirname(DB), "journal.txt");
   if (fs.existsSync(journal) && fs.statSync(journal).size > 5_000_000) fs.renameSync(journal, `${journal}.ancien`);
   for (const stream of [process.stdout, process.stderr]) {
     const show = stream.isTTY ? stream.write.bind(stream) : null;
     stream.write = (text, ...rest) => {
-      fs.appendFileSync(journal, text);
+      fs.appendFileSync(journal, typeof text === "string" ? stripVTControlCharacters(text) : text);
       return show ? show(text, ...rest) : true;
     };
   }
